@@ -150,6 +150,11 @@
       button:active {
         transform: translateY(1px);
       }
+      .room-controls { display: grid; gap: 9px; margin-top: 16px; }
+      .room-controls input { width: 100%; border: 1px solid #ffffff2a; border-radius: 10px; padding: 11px; color: #fff; background: #111328; font: inherit; text-align: center; text-transform: uppercase; letter-spacing: .12em; }
+      .room-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+      .room-actions button { padding: 10px 14px; font-size: .85rem; }
+      #roomStatus { min-height: 1.3em; color: #b7bad1; font-size: .85rem; }
       .below {
         display: flex;
         justify-content: space-between;
@@ -228,9 +233,17 @@
               Desvie dos disparos, elimine as naves inimigas e pegue os escudos.
               O escudo protege por 7 segundos. Corações recuperam vidas perdidas
               (até três). O bônus roxo libera tiros triplos por 10 segundos.
-              Cada nave inimiga cai com um tiro.
+              Cada nave inimiga cai com um tiro. No cooperativo, os dois
+              jogadores controlam a mesma nave e compartilham as vidas.
             </p>
             <button id="start">Iniciar jogo</button>
+            <div class="room-controls">
+              <div class="eyebrow">Cooperativo online</div>
+              <div class="room-actions"><button id="createRoom">Criar sala</button></div>
+              <input id="roomCode" maxlength="6" placeholder="Código da sala" aria-label="Código da sala">
+              <div class="room-actions"><button id="joinRoom">Entrar na sala</button></div>
+              <div id="roomStatus" role="status"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -249,6 +262,7 @@
         <span>Desvie. Sobreviva. Repita.</span>
       </div>
     </main>
+    <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
     <script>
       (() => {
         // Elementos da página usados pelo jogo e o contexto 2D do canvas.
@@ -258,11 +272,14 @@
           startButton = document.querySelector("#start");
         const scoreEl = document.querySelector("#score"),
           bestEl = document.querySelector("#best");
+        const roomStatus = document.querySelector("#roomStatus"),
+          roomCodeInput = document.querySelector("#roomCode");
         let w = 960,
           h = 540,
           dpr = 1,
           running = false,
           ended = false,
+          endReason = "lives",
           last = 0;
         // Estado geral: pontuação, tempo, surgimento dos inimigos e vidas.
         let score = 0,
@@ -289,6 +306,8 @@
           keys = new Set(),
           pointer = null,
           fireCooldown = 0;
+        let peer = null, roomConnection = null, multiplayer = false,
+          isRoomHost = false, remoteKeys = [], lastSync = 0;
         let audio = null;
         const ship = { x: 480, y: 465, r: 15, speed: 460, tilt: 0 };
         bestEl.textContent = String(best).padStart(4, "0");
@@ -378,14 +397,96 @@
           reset();
           running = true;
           ended = false;
+          endReason = "lives";
           overlay.classList.add("hidden");
           last = performance.now();
           requestAnimationFrame(loop);
         }
+        function sendRoomState(now) {
+          if (!multiplayer || !isRoomHost || !roomConnection || !roomConnection.open || now - lastSync < 80) return;
+          lastSync = now;
+          roomConnection.send({
+            type: "state", running, ended, score, elapsed, lives, borderLives,
+            endReason,
+            shieldTime, tripleShotTime, ship, enemies, bullets, enemyBullets,
+            shields, hearts, powerups, particles, shake,
+          });
+        }
+        function receiveRoomState(state) {
+          running = state.running;
+          ended = state.ended;
+          score = state.score;
+          elapsed = state.elapsed;
+          lives = state.lives;
+          borderLives = state.borderLives;
+          shieldTime = state.shieldTime;
+          tripleShotTime = state.tripleShotTime;
+          Object.assign(ship, state.ship);
+          enemies = state.enemies;
+          bullets = state.bullets;
+          enemyBullets = state.enemyBullets;
+          shields = state.shields;
+          hearts = state.hearts;
+          powerups = state.powerups;
+          particles = state.particles;
+          shake = state.shake;
+          scoreEl.textContent = String(Math.floor(score)).padStart(4, "0");
+          if (running) overlay.classList.add("hidden");
+          else if (ended && !overlay.classList.contains("hidden")) return;
+          else if (ended) finish(state.endReason || "lives");
+          draw();
+        }
+        function sendRoomInput() {
+          if (multiplayer && !isRoomHost && roomConnection?.open) {
+            roomConnection.send({ type: "input", keys: [...keys] });
+          }
+        }
+        function setRoomConnection(connection, hostSide) {
+          roomConnection = connection;
+          connection.on("open", () => {
+            roomStatus.textContent = hostSide ? "Jogador conectado! Partida iniciando…" : "Conectado! Aguardando o anfitrião…";
+            if (hostSide) begin();
+          });
+          connection.on("data", (message) => {
+            if (hostSide && message?.type === "input") remoteKeys = message.keys || [];
+            if (!hostSide && message?.type === "state") receiveRoomState(message);
+          });
+          connection.on("close", () => {
+            roomStatus.textContent = "A conexão caiu. A sala foi encerrada.";
+            remoteKeys = [];
+            if (!hostSide) { running = false; overlay.classList.remove("hidden"); }
+          });
+        }
+        document.querySelector("#createRoom").addEventListener("click", () => {
+          if (!window.Peer) { roomStatus.textContent = "Não foi possível carregar a conexão online. Recarregue a página."; return; }
+          const code = Math.random().toString(36).slice(2, 8).padEnd(6, "0").toUpperCase();
+          peer = new Peer(`orbita-${code.toLowerCase()}`);
+          multiplayer = true;
+          isRoomHost = true;
+          roomStatus.textContent = `Sala ${code} criada. Compartilhe o código e aguarde o outro jogador.`;
+          roomCodeInput.value = code;
+          peer.on("connection", (connection) => {
+            if (roomConnection) { connection.close(); return; }
+            setRoomConnection(connection, true);
+          });
+          peer.on("error", () => { roomStatus.textContent = "Não foi possível criar a sala. Tente outro código."; });
+        });
+        document.querySelector("#joinRoom").addEventListener("click", () => {
+          if (!window.Peer) { roomStatus.textContent = "Não foi possível carregar a conexão online. Recarregue a página."; return; }
+          const code = roomCodeInput.value.trim().toLowerCase();
+          if (!/^[a-z0-9]{6}$/.test(code)) { roomStatus.textContent = "Digite o código de seis caracteres."; return; }
+          peer = new Peer();
+          multiplayer = true;
+          isRoomHost = false;
+          roomStatus.textContent = "Conectando à sala…";
+          peer.on("open", () => setRoomConnection(peer.connect(`orbita-${code}`, { reliable: true }), false));
+          peer.on("error", () => { roomStatus.textContent = "Sala não encontrada ou conexão indisponível."; });
+        });
         function finish(reason = "lives") {
           // Mostra um motivo diferente caso as vidas acabem ou uma nave escape.
           running = false;
           ended = true;
+          endReason = reason;
           sound("hit");
           shake = 12;
           burst(ship.x, ship.y, "#9c91ff", 24);
@@ -443,17 +544,23 @@
           scoreEl.textContent = String(Math.floor(score)).padStart(4, "0");
           // A dificuldade aumenta gradualmente e eleva a quantidade de inimigos.
           const difficulty = Math.min(1, elapsed / 65),
-            maxEnemies = Math.min(9, 2 + Math.floor(elapsed / 20)),
-            move =
+            maxEnemies = Math.min(9, 2 + Math.floor(elapsed / 20) + (multiplayer ? 1 : 0));
+          const move = Math.max(-1, Math.min(1,
               (keys.has("ArrowLeft") || keys.has("a") || keys.has("A")
                 ? -1
                 : 0) +
               (keys.has("ArrowRight") || keys.has("d") || keys.has("D")
                 ? 1
-                : 0),
-            moveY =
+                : 0) +
+              (remoteKeys.includes("ArrowLeft") || remoteKeys.includes("a") || remoteKeys.includes("A") ? -1 : 0) +
+              (remoteKeys.includes("ArrowRight") || remoteKeys.includes("d") || remoteKeys.includes("D") ? 1 : 0)
+          ));
+          const moveY = Math.max(-1, Math.min(1,
               (keys.has("ArrowUp") || keys.has("w") || keys.has("W") ? -1 : 0) +
-              (keys.has("ArrowDown") || keys.has("s") || keys.has("S") ? 1 : 0);
+              (keys.has("ArrowDown") || keys.has("s") || keys.has("S") ? 1 : 0) +
+              (remoteKeys.includes("ArrowUp") || remoteKeys.includes("w") || remoteKeys.includes("W") ? -1 : 0) +
+              (remoteKeys.includes("ArrowDown") || remoteKeys.includes("s") || remoteKeys.includes("S") ? 1 : 0)
+          ));
           let dir = move;
           if (pointer !== null)
             dir =
@@ -471,7 +578,7 @@
           shieldTime = Math.max(0, shieldTime - dt);
           tripleShotTime = Math.max(0, tripleShotTime - dt);
           // Segurar Espaço dispara repetidamente, respeitando o intervalo mínimo.
-          if ((keys.has(" ") || keys.has("Spacebar")) && fireCooldown <= 0) {
+          if ((keys.has(" ") || keys.has("Spacebar") || remoteKeys.includes(" ")) && fireCooldown <= 0) {
             const shots =
               tripleShotTime > 0
                 ? [
@@ -488,7 +595,7 @@
           spawn -= dt;
           if (spawn <= 0) {
             if (enemies.length < maxEnemies) enemy();
-            spawn = Math.max(0.5, 2.1 - difficulty * 1.6) * rand(0.82, 1.18);
+            spawn = Math.max(0.4, 2.1 - difficulty * 1.6) * (multiplayer ? 0.82 : 1) * rand(0.82, 1.18);
           }
           shieldSpawn -= dt;
           if (shieldSpawn <= 0) {
@@ -901,8 +1008,9 @@
           if (!running) return;
           const dt = Math.min((now - last) / 1000, 0.04);
           last = now;
-          update(dt);
+          if (!multiplayer || isRoomHost) update(dt);
           draw();
+          sendRoomState(now);
           if (running) requestAnimationFrame(loop);
         }
         startButton.addEventListener("click", begin);
@@ -926,17 +1034,18 @@
             ].includes(e.key)
           )
             e.preventDefault();
-          if (e.key === " " && !running) {
+          if (e.key === " " && !running && (!multiplayer || isRoomHost)) {
             begin();
             return;
           }
           keys.add(e.key);
+          sendRoomInput();
         });
-        window.addEventListener("keyup", (e) => keys.delete(e.key));
-        window.addEventListener("blur", () => keys.clear());
+        window.addEventListener("keyup", (e) => { keys.delete(e.key); sendRoomInput(); });
+        window.addEventListener("blur", () => { keys.clear(); sendRoomInput(); });
         canvas.addEventListener("pointerdown", (e) => {
           // Mouse só dispara. O toque na arena ainda direciona horizontalmente.
-          if (e.pointerType === "mouse" && e.button === 0) keys.add(" ");
+          if (e.pointerType === "mouse" && e.button === 0) { keys.add(" "); sendRoomInput(); }
           if (e.pointerType === "touch") {
             const r = canvas.getBoundingClientRect();
             pointer = ((e.clientX - r.left) / r.width) * w;
@@ -951,11 +1060,12 @@
             // Arrastar com botão esquerdo mantém o disparo, sem mover a nave.
             if (e.buttons & 1) keys.add(" ");
             else keys.delete(" ");
+            sendRoomInput();
           }
         });
         canvas.addEventListener("pointerup", (e) => {
           if (e.pointerType === "touch") pointer = null;
-          if (e.pointerType === "mouse" && e.button === 0) keys.delete(" ");
+          if (e.pointerType === "mouse" && e.button === 0) { keys.delete(" "); sendRoomInput(); }
         });
         canvas.addEventListener("pointercancel", () => {
           pointer = null;
@@ -967,9 +1077,10 @@
           b.addEventListener("pointerdown", (e) => {
             e.preventDefault();
             keys.add(key);
+            sendRoomInput();
           });
           ["pointerup", "pointerleave", "pointercancel"].forEach((ev) =>
-            b.addEventListener(ev, () => keys.delete(key)),
+            b.addEventListener(ev, () => { keys.delete(key); sendRoomInput(); }),
           );
         });
         document.querySelectorAll("[data-key]").forEach((b) => {
@@ -978,9 +1089,10 @@
           b.addEventListener("pointerdown", (e) => {
             e.preventDefault();
             keys.add(key);
+            sendRoomInput();
           });
           ["pointerup", "pointerleave", "pointercancel"].forEach((ev) =>
-            b.addEventListener(ev, () => keys.delete(key)),
+            b.addEventListener(ev, () => { keys.delete(key); sendRoomInput(); }),
           );
         });
         const fireTouch = document.querySelector("#fireTouch");
@@ -988,9 +1100,10 @@
         fireTouch.addEventListener("pointerdown", (e) => {
           e.preventDefault();
           keys.add(" ");
+          sendRoomInput();
         });
         ["pointerup", "pointerleave", "pointercancel"].forEach((ev) =>
-          fireTouch.addEventListener(ev, () => keys.delete(" ")),
+          fireTouch.addEventListener(ev, () => { keys.delete(" "); sendRoomInput(); }),
         );
         draw();
       })();
