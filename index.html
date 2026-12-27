@@ -165,6 +165,7 @@
       .mobile-controls {
         display: none;
         gap: 8px;
+        flex-wrap: wrap;
       }
       .mobile-controls button {
         width: 46px;
@@ -196,6 +197,7 @@
         }
         .below {
           font-size: 0.74rem;
+          flex-wrap: wrap;
         }
       }
     </style>
@@ -233,11 +235,14 @@
       </section>
       <div class="below">
         <span
-          ><b>← →</b> ou <b>A D</b> para mover · <b>Espaço</b> para atirar</span
+          ><b>← → ↑ ↓</b> ou <b>W A S D</b> para mover · <b>Espaço</b> para
+          atirar</span
         >
         <div class="mobile-controls">
           <button data-dir="-1" aria-label="Mover para a esquerda">◀</button
           ><button data-dir="1" aria-label="Mover para a direita">▶</button
+          ><button data-key="ArrowUp" aria-label="Mover para frente">▲</button
+          ><button data-key="ArrowDown" aria-label="Mover para trás">▼</button
           ><button id="fireTouch" aria-label="Atirar">✦</button>
         </div>
         <span>Desvie. Sobreviva. Repita.</span>
@@ -358,7 +363,7 @@
           last = performance.now();
           requestAnimationFrame(loop);
         }
-        function finish() {
+        function finish(reason = "lives") {
           running = false;
           ended = true;
           sound("hit");
@@ -371,9 +376,13 @@
           }
           document.querySelector("#eyebrow").textContent = "Fim de missão";
           document.querySelector("#title").textContent =
-            "As três vidas acabaram!";
+            reason === "breach"
+              ? "Uma nave inimiga escapou!"
+              : "As três vidas acabaram!";
           document.querySelector("#message").textContent =
-            `Você fez ${Math.floor(score)} pontos e resistiu por ${elapsed.toFixed(1)} segundos. Tente bater seu recorde.`;
+            reason === "breach"
+              ? `Uma nave cruzou a borda inferior. Você fez ${Math.floor(score)} pontos em ${elapsed.toFixed(1)} segundos.`
+              : `Você fez ${Math.floor(score)} pontos e resistiu por ${elapsed.toFixed(1)} segundos. Tente bater seu recorde.`;
           startButton.textContent = "Jogar de novo";
           overlay.classList.remove("hidden");
           draw();
@@ -417,7 +426,10 @@
                 : 0) +
               (keys.has("ArrowRight") || keys.has("d") || keys.has("D")
                 ? 1
-                : 0);
+                : 0),
+            moveY =
+              (keys.has("ArrowUp") || keys.has("w") || keys.has("W") ? -1 : 0) +
+              (keys.has("ArrowDown") || keys.has("s") || keys.has("S") ? 1 : 0);
           let dir = move;
           if (pointer !== null)
             dir =
@@ -425,6 +437,10 @@
           ship.x = Math.max(
             25,
             Math.min(w - 25, ship.x + dir * ship.speed * dt),
+          );
+          ship.y = Math.max(
+            55,
+            Math.min(h - 35, ship.y + moveY * ship.speed * dt),
           );
           ship.tilt += (dir * 0.35 - ship.tilt) * Math.min(1, dt * 9);
           fireCooldown -= dt;
@@ -469,6 +485,10 @@
                 r: 5,
               });
               e.fireTimer = rand(1.35, 2.15) / (1 + difficulty * 0.35);
+            }
+            if (e.y > h) {
+              finish("breach");
+              return;
             }
           }
           for (const b of bullets) b.y += b.vy * dt;
@@ -714,7 +734,21 @@
         startButton.addEventListener("click", begin);
         window.addEventListener("keydown", (e) => {
           if (
-            ["ArrowLeft", "ArrowRight", " ", "a", "A", "d", "D"].includes(e.key)
+            [
+              "ArrowLeft",
+              "ArrowRight",
+              "ArrowUp",
+              "ArrowDown",
+              " ",
+              "a",
+              "A",
+              "d",
+              "D",
+              "w",
+              "W",
+              "s",
+              "S",
+            ].includes(e.key)
           )
             e.preventDefault();
           if (e.key === " " && !running) {
@@ -742,6 +776,16 @@
         canvas.addEventListener("pointercancel", () => (pointer = null));
         document.querySelectorAll("[data-dir]").forEach((b) => {
           const key = b.dataset.dir === "-1" ? "ArrowLeft" : "ArrowRight";
+          b.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            keys.add(key);
+          });
+          ["pointerup", "pointerleave", "pointercancel"].forEach((ev) =>
+            b.addEventListener(ev, () => keys.delete(key)),
+          );
+        });
+        document.querySelectorAll("[data-key]").forEach((b) => {
+          const key = b.dataset.key;
           b.addEventListener("pointerdown", (e) => {
             e.preventDefault();
             keys.add(key);
