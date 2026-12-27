@@ -9,6 +9,9 @@ Jogo de nave em HTML, CSS e JavaScript. Abra `index.html` em um navegador para j
 - **Escudo:** colete o bônus azul para bloquear tiros inimigos por 7 segundos.
 - **Tiro triplo:** colete o bônus roxo para atirar para frente e nas diagonais por 10 segundos.
 - **Coração:** recupera uma vida perdida, até o máximo de três.
+- **Singleplayer:** pause pelo botão ou com `Esc`; no cooperativo, a partida não pausa.
+- **Cooperativo:** P1 pode usar `Shift` para um impulso veloz; P2 pode usar `E` para limpar disparos próximos.
+- **Ondas e chefes:** as ondas avançam com o tempo e um chefe aparece a cada terceira onda.
 - **Naves inimigas:** cada uma é destruída com um tiro. Se escaparem pela borda inferior, removem vidas da defesa da borda.
 
 Em telas sensíveis ao toque, use os botões direcionais e o botão de tiro exibidos abaixo do jogo.
@@ -21,6 +24,8 @@ Em telas sensíveis ao toque, use os botões direcionais e o botão de tiro exib
 4. O anfitrião controla a nave roxa; o convidado controla a azul. Cada piloto tem três vidas próprias.
 
 Os dois precisam manter a página aberta e conectada. O modo usa PeerJS para ajudar os navegadores a se encontrarem; depois, controles e estado da partida são enviados diretamente entre eles. Algumas redes podem impedir a conexão direta.
+
+O menu também permite ajustar o volume e silenciar os efeitos. Durante a partida, a interface mostra a onda e os abates; ao terminar, exibe um resumo com pontuação e tempo.
 
 ## Como o multiplayer funciona
 

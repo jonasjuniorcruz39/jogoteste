@@ -21,6 +21,7 @@
           <div class="stat">
             <small>Recorde</small><strong id="best">0000</strong>
           </div>
+          <div class="stat"><small>Abates</small><strong id="kills">0</strong></div>
         </div>
       </header>
       <section class="frame" aria-label="Área do jogo">
@@ -34,7 +35,8 @@
               Desvie dos disparos, elimine as naves inimigas e pegue os escudos.
               O escudo protege por 7 segundos. Corações recuperam vidas perdidas
               (até três). O bônus roxo libera tiros triplos por 10 segundos.
-              Cada nave inimiga cai com um tiro.
+              Cada nave inimiga cai com um tiro. No cooperativo, P1 usa Shift
+              para um impulso veloz; P2 usa E para apagar tiros próximos.
             </p>
             <div id="mainMenu" class="menu-section">
               <button id="start">Singleplayer</button>
@@ -52,6 +54,10 @@
               <button id="resume">Continuar</button>
               <button id="restart">Recomeçar</button>
             </div>
+            <div id="settingsMenu" class="menu-section">
+              <label for="volume">Volume <input id="volume" type="range" min="0" max="100" value="65"></label>
+              <button id="mute">Silenciar</button>
+            </div>
           </div>
         </div>
       </section>
@@ -68,6 +74,9 @@
           ><button id="fireTouch" aria-label="Atirar">✦</button>
         </div>
         <span>Desvie. Sobreviva. Repita.</span>
+        <span id="connectionStatus" aria-live="polite"></span>
+        <button id="leaveRoom" class="secondary-button" hidden>Sair da sala</button>
+        <span id="waveInfo">Onda 1 · 0 abates</span>
       </div>
     </main>
     <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>

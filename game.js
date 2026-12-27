@@ -9,7 +9,10 @@
     pauseMenu = document.querySelector("#pauseMenu"),
     pauseButton = document.querySelector("#pause");
   const scoreEl = document.querySelector("#score"),
-    bestEl = document.querySelector("#best");
+    bestEl = document.querySelector("#best"),
+    killsEl = document.querySelector("#kills"),
+    connectionStatus = document.querySelector("#connectionStatus"),
+    waveInfo = document.querySelector("#waveInfo");
   const roomStatus = document.querySelector("#roomStatus"),
     roomCodeInput = document.querySelector("#roomCode");
   let w = 960,
@@ -30,6 +33,13 @@
     powerupSpawn = 12,
     shieldTime = 0,
     tripleShotTime = 0,
+    dashTime = 0,
+    dashCooldown = 0,
+    pulseCooldown = 0,
+    wave = 1,
+    bossWave = 0,
+    kills = 0,
+    boss = null,
     shake = 0,
     lives = 3,
     lives2 = 3,
@@ -59,6 +69,7 @@
   const ship = { x: 480, y: 465, r: 15, speed: 460, tilt: 0 };
   const ship2 = { x: 660, y: 465, r: 15, speed: 460, tilt: 0 };
   let fireCooldown2 = 0;
+  let masterGain = null, muted = false;
   bestEl.textContent = String(best).padStart(4, "0");
   function resize() {
     // Mantém o canvas nítido em telas de diferentes tamanhos e densidades.
@@ -84,12 +95,15 @@
     // Cria efeitos simples com Web Audio, sem precisar de arquivos externos.
     try {
       audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      masterGain ||= audio.createGain();
+      masterGain.connect(audio.destination);
+      masterGain.gain.value = muted ? 0 : Number(document.querySelector("#volume").value) / 100;
       if (audio.state === "suspended") audio.resume();
       const now = audio.currentTime,
         osc = audio.createOscillator(),
         gain = audio.createGain();
       osc.connect(gain);
-      gain.connect(audio.destination);
+      gain.connect(masterGain);
       if (type === "shoot") {
         osc.type = "triangle";
         osc.frequency.setValueAtTime(760, now);
@@ -127,6 +141,13 @@
     powerupSpawn = 12;
     shieldTime = 0;
     tripleShotTime = 0;
+    dashTime = 0;
+    dashCooldown = 0;
+    pulseCooldown = 0;
+    wave = 1;
+    bossWave = 0;
+    kills = 0;
+    boss = null;
     lives = 3;
     lives2 = 3;
     borderLives = 3;
@@ -146,6 +167,8 @@
     ship2.tilt = 0;
     fireCooldown2 = 0;
     scoreEl.textContent = "0000";
+    killsEl.textContent = "0";
+    waveInfo.textContent = "Onda 1 · 0 abates";
   }
   function begin() {
     reset();
@@ -201,8 +224,15 @@
       lives,
       lives2,
       borderLives,
+      kills,
+      wave,
+      bossWave,
+      boss,
       endReason,
       shieldTime,
+      dashTime,
+      dashCooldown,
+      pulseCooldown,
       tripleShotTime,
       ship,
       ship2,
@@ -227,7 +257,14 @@
     lives = state.lives;
     lives2 = state.lives2 ?? 3;
     borderLives = state.borderLives;
+    kills = state.kills || 0;
+    wave = state.wave || 1;
+    bossWave = state.bossWave || 0;
+    boss = state.boss || null;
     shieldTime = state.shieldTime;
+    dashTime = state.dashTime || 0;
+    dashCooldown = state.dashCooldown || 0;
+    pulseCooldown = state.pulseCooldown || 0;
     tripleShotTime = state.tripleShotTime;
     Object.assign(ship, state.ship);
     if (state.ship2) Object.assign(ship2, state.ship2);
@@ -240,6 +277,8 @@
     particles = state.particles;
     shake = state.shake;
     scoreEl.textContent = String(Math.floor(score)).padStart(4, "0");
+    killsEl.textContent = String(kills);
+    waveInfo.textContent = `Onda ${wave} · ${kills} abates`;
     if (running) overlay.classList.add("hidden");
     else if (ended && !overlay.classList.contains("hidden")) return;
     else if (ended) finish(state.endReason || "lives");
@@ -260,6 +299,8 @@
       roomStatus.textContent = hostSide
         ? "Jogador 2 conectado! Partida iniciando…"
         : "Você entrou como Jogador 2 (nave azul). Aguardando o anfitrião…";
+      connectionStatus.textContent = hostSide ? "Cooperativo · anfitrião" : "Cooperativo · Jogador 2";
+      document.querySelector("#leaveRoom").hidden = false;
       if (hostSide) begin();
     });
     connection.on("data", (message) => {
@@ -270,9 +311,16 @@
     connection.on("close", () => {
       roomStatus.textContent = "A conexão caiu. A sala foi encerrada.";
       remoteKeys = [];
+      connectionStatus.textContent = "Conexão encerrada";
       if (!hostSide) {
         running = false;
         overlay.classList.remove("hidden");
+        mainMenu.classList.remove("hidden");
+        roomMenu.classList.add("hidden");
+        pauseMenu.classList.add("hidden");
+        document.querySelector("#leaveRoom").hidden = true;
+        pauseButton.classList.remove("visible");
+        multiplayer = false;
       }
     });
   }
@@ -385,8 +433,8 @@
         : "As duas naves foram destruídas!";
     document.querySelector("#message").textContent =
       reason === "breach"
-        ? `Três naves cruzaram a borda inferior. Você fez ${Math.floor(score)} pontos em ${elapsed.toFixed(1)} segundos.`
-        : `Os dois pilotos perderam as três vidas. Pontuação: ${Math.floor(score)}.`;
+        ? `A defesa da borda caiu. Pontos: ${Math.floor(score)} · abates: ${kills} · onda: ${wave} · tempo: ${elapsed.toFixed(1)} s.`
+        : `Pontos: ${Math.floor(score)} · abates: ${kills} · onda: ${wave} · tempo: ${elapsed.toFixed(1)} s.`;
     startButton.textContent = "Jogar de novo";
     overlay.classList.remove("hidden");
     draw();
@@ -424,14 +472,45 @@
     // Atualiza a simulação. dt é o tempo desde o quadro anterior, em segundos.
     elapsed += dt;
     score += dt * 10;
+    wave = 1 + Math.floor(elapsed / 25);
+    if (wave % 3 === 0 && bossWave !== wave) {
+      bossWave = wave;
+      boss = { x: w / 2, y: 88, r: 42, hp: 14 + wave, maxHp: 14 + wave, phase: 0, fireTimer: 1 };
+    }
+    if (boss) {
+      boss.phase += dt;
+      boss.x = w / 2 + Math.sin(boss.phase) * w * 0.3;
+      boss.fireTimer -= dt;
+      if (boss.fireTimer <= 0) {
+        const targets = [];
+        if (lives > 0) targets.push(ship);
+        if (multiplayer && lives2 > 0) targets.push(ship2);
+        for (const target of targets) {
+          const dx = target.x - boss.x, dy = target.y - boss.y, len = Math.hypot(dx, dy) || 1;
+          enemyBullets.push({ x: boss.x, y: boss.y + 25, vx: dx / len * 210, vy: dy / len * 210, r: 6 });
+        }
+        boss.fireTimer = 1.4;
+      }
+    }
+    dashTime = Math.max(0, dashTime - dt);
+    dashCooldown = Math.max(0, dashCooldown - dt);
+    pulseCooldown = Math.max(0, pulseCooldown - dt);
+    if (lives > 0 && keys.has("Shift") && dashCooldown <= 0) { dashTime = 1.2; dashCooldown = 8; }
+    if (multiplayer && lives2 > 0 && remoteKeys.includes("e") && pulseCooldown <= 0) {
+      enemyBullets = enemyBullets.filter((b) => Math.hypot(b.x - ship2.x, b.y - ship2.y) > 190);
+      burst(ship2.x, ship2.y, "#65d9ff", 22);
+      pulseCooldown = 10;
+    }
+    killsEl.textContent = String(kills);
+    waveInfo.textContent = `Onda ${wave}${boss ? " · CHEFE" : ""} · ${kills} abates`;
     scoreEl.textContent = String(Math.floor(score)).padStart(4, "0");
     // A dificuldade aumenta gradualmente e eleva a quantidade de inimigos.
     // Multiplayer tem mais inimigos. P1 usa as teclas locais; P2 usa as
     // teclas recebidas do convidado. Cada piloto move e dispara sua nave.
     const difficulty = Math.min(1, elapsed / 65),
       maxEnemies = Math.min(
-        9,
-        2 + Math.floor(elapsed / 20) + (multiplayer ? 1 : 0),
+        10,
+        2 + Math.floor(elapsed / 20) + (multiplayer ? 2 : 0) + Math.min(3, Math.floor(kills / 8)),
       );
     const p1x =
       (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? -1 : 0) +
@@ -463,7 +542,7 @@
         : 0);
     if (lives > 0) {
       const dir = p1x;
-      ship.x = Math.max(25, Math.min(w - 25, ship.x + dir * ship.speed * dt));
+      ship.x = Math.max(25, Math.min(w - 25, ship.x + dir * ship.speed * dt * (dashTime > 0 ? 1.8 : 1)));
       ship.y = Math.max(55, Math.min(h - 35, ship.y + p1y * ship.speed * dt));
       ship.tilt += (dir * 0.35 - ship.tilt) * Math.min(1, dt * 9);
     }
@@ -613,6 +692,17 @@
     }
     for (const b of bullets) {
       // Um tiro do jogador elimina a primeira nave inimiga que atingir.
+      if (boss && Math.hypot(boss.x - b.x, boss.y - b.y) < boss.r + 4) {
+        b.gone = true;
+        boss.hp -= 1;
+        if (boss.hp <= 0) {
+          burst(boss.x, boss.y, "#ff8d9d", 36);
+          boss = null;
+          kills += 1;
+          score += 500;
+        }
+        continue;
+      }
       const hit = enemies.findIndex(
         (e) => Math.hypot(e.x - b.x, e.y - b.y) < e.r + 4,
       );
@@ -622,6 +712,7 @@
         enemies.splice(hit, 1);
         b.gone = true;
         score += 50;
+        kills += 1;
         sound("hit");
       }
     }
@@ -633,6 +724,7 @@
       b.y += b.vy * dt;
       const hitP1 =
         lives > 0 &&
+        dashTime <= 0 &&
         Math.hypot(b.x - ship.x, b.y - ship.y) <
           (shieldTime > 0 ? 34 : ship.r + b.r);
       const hitP2 =
@@ -850,6 +942,29 @@
       ctx.beginPath();
       ctx.ellipse(0, 2, 4, 7, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+    if (boss) {
+      ctx.save();
+      ctx.translate(boss.x, boss.y);
+      ctx.shadowBlur = 28;
+      ctx.shadowColor = "#ff315d";
+      ctx.fillStyle = "#e94768";
+      ctx.beginPath();
+      ctx.moveTo(-boss.r, -18);
+      ctx.lineTo(-boss.r * 0.55, -boss.r * 0.75);
+      ctx.lineTo(0, -boss.r * 0.5);
+      ctx.lineTo(boss.r * 0.55, -boss.r * 0.75);
+      ctx.lineTo(boss.r, -18);
+      ctx.lineTo(boss.r * 0.7, boss.r * 0.65);
+      ctx.lineTo(0, boss.r);
+      ctx.lineTo(-boss.r * 0.7, boss.r * 0.65);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(-boss.r, -boss.r - 14, boss.r * 2, 6);
+      ctx.fillStyle = "#ffb347";
+      ctx.fillRect(-boss.r, -boss.r - 14, boss.r * 2 * boss.hp / boss.maxHp, 6);
       ctx.restore();
     }
     for (const b of bullets) {
@@ -1109,5 +1224,39 @@
       sendRoomInput();
     }),
   );
+  const volumeControl = document.querySelector("#volume");
+  const muteButton = document.querySelector("#mute");
+  volumeControl.value = localStorage.getItem("orbita-volume") || "65";
+  muted = localStorage.getItem("orbita-muted") === "true";
+  muteButton.textContent = muted ? "Ativar som" : "Silenciar";
+  volumeControl.addEventListener("input", () => {
+    localStorage.setItem("orbita-volume", volumeControl.value);
+    if (masterGain) masterGain.gain.value = muted ? 0 : Number(volumeControl.value) / 100;
+  });
+  muteButton.addEventListener("click", () => {
+    muted = !muted;
+    localStorage.setItem("orbita-muted", String(muted));
+    muteButton.textContent = muted ? "Ativar som" : "Silenciar";
+    if (masterGain) masterGain.gain.value = muted ? 0 : Number(volumeControl.value) / 100;
+  });
+  document.querySelector("#leaveRoom").addEventListener("click", () => {
+    roomConnection?.close();
+    peer?.destroy();
+    roomConnection = null;
+    peer = null;
+    multiplayer = false;
+    isRoomHost = false;
+    remoteKeys = [];
+    running = false;
+    ended = false;
+    connectionStatus.textContent = "";
+    roomMenu.classList.add("hidden");
+    pauseMenu.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+    document.querySelector("#leaveRoom").hidden = true;
+    overlay.classList.remove("hidden");
+    pauseButton.classList.remove("visible");
+    draw();
+  });
   draw();
 })();
