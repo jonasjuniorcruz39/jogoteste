@@ -227,7 +227,8 @@
             <p id="message">
               Desvie dos disparos, elimine as naves inimigas e pegue os escudos.
               O escudo protege por 7 segundos. Corações recuperam vidas perdidas
-              (até três). Cada nave inimiga cai com um tiro.
+              (até três). O bônus roxo libera tiros triplos por 10 segundos.
+              Cada nave inimiga cai com um tiro.
             </p>
             <button id="start">Iniciar jogo</button>
           </div>
@@ -270,7 +271,9 @@
           spawn = 0,
           shieldSpawn = 0,
           heartSpawn = 10,
+          powerupSpawn = 12,
           shieldTime = 0,
+          tripleShotTime = 0,
           shake = 0,
           lives = 3,
           borderLives = 3;
@@ -280,6 +283,7 @@
           enemyBullets = [],
           shields = [],
           hearts = [],
+          powerups = [],
           particles = [],
           stars = [],
           keys = new Set(),
@@ -352,7 +356,9 @@
           spawn = 0.8;
           shieldSpawn = 4;
           heartSpawn = 10;
+          powerupSpawn = 12;
           shieldTime = 0;
+          tripleShotTime = 0;
           lives = 3;
           borderLives = 3;
           enemies = [];
@@ -360,6 +366,7 @@
           enemyBullets = [];
           shields = [];
           hearts = [];
+          powerups = [];
           particles = [];
           fireCooldown = 0;
           ship.x = w / 2;
@@ -462,9 +469,19 @@
           ship.tilt += (dir * 0.35 - ship.tilt) * Math.min(1, dt * 9);
           fireCooldown -= dt;
           shieldTime = Math.max(0, shieldTime - dt);
+          tripleShotTime = Math.max(0, tripleShotTime - dt);
           // Segurar Espaço dispara repetidamente, respeitando o intervalo mínimo.
           if ((keys.has(" ") || keys.has("Spacebar")) && fireCooldown <= 0) {
-            bullets.push({ x: ship.x, y: ship.y - 22, vy: -560 });
+            const shots =
+              tripleShotTime > 0
+                ? [
+                    { vx: 0, vy: -560 },
+                    { vx: -250, vy: -500 },
+                    { vx: 250, vy: -500 },
+                  ]
+                : [{ vx: 0, vy: -560 }];
+            for (const shot of shots)
+              bullets.push({ x: ship.x, y: ship.y - 22, ...shot });
             fireCooldown = 0.5;
             sound("shoot");
           }
@@ -480,7 +497,7 @@
               x: rand(45, w - 45),
               y: -20,
               r: 9,
-              vy: 135 + Math.min(35, elapsed),
+              vy: 85 + Math.min(20, elapsed * 0.3),
               phase: rand(0, 6),
             });
             shieldSpawn = rand(9, 13);
@@ -493,11 +510,22 @@
                 x: rand(45, w - 45),
                 y: -18,
                 r: 12,
-                vy: 140,
+                vy: 85,
                 phase: rand(0, 6),
               });
               heartSpawn = rand(12, 17);
             }
+          }
+          powerupSpawn -= dt;
+          if (powerupSpawn <= 0) {
+            powerups.push({
+              x: rand(45, w - 45),
+              y: -18,
+              r: 12,
+              vy: 82,
+              phase: rand(0, 6),
+            });
+            powerupSpawn = rand(15, 21);
           }
           for (const e of enemies) {
             // Inimigos deslizam, miram no jogador e atiram em intervalos próprios.
@@ -533,7 +561,10 @@
             }
           }
           enemies = enemies.filter((e) => !e.escaped);
-          for (const b of bullets) b.y += b.vy * dt;
+          for (const b of bullets) {
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+          }
           for (const b of bullets) {
             // Um tiro do jogador elimina a primeira nave inimiga que atingir.
             const hit = enemies.findIndex(
@@ -605,6 +636,22 @@
             }
           }
           hearts = hearts.filter((heart) => !heart.got && heart.y < h + 20);
+          for (const powerup of powerups) {
+            powerup.y += powerup.vy * dt;
+            powerup.phase += dt * 4;
+            if (
+              Math.hypot(powerup.x - ship.x, powerup.y - ship.y) <
+              powerup.r + ship.r + 3
+            ) {
+              tripleShotTime = 10;
+              burst(powerup.x, powerup.y, "#c59cff", 18);
+              sound("shield");
+              powerup.got = true;
+            }
+          }
+          powerups = powerups.filter(
+            (powerup) => !powerup.got && powerup.y < h + 20,
+          );
           for (const p of particles) {
             p.x += p.vx * dt;
             p.y += p.vy * dt;
@@ -673,6 +720,26 @@
             ctx.stroke();
             ctx.restore();
           }
+          for (const powerup of powerups) {
+            ctx.save();
+            ctx.translate(powerup.x, powerup.y);
+            ctx.rotate(powerup.phase * 0.3);
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = "#b887ff";
+            ctx.fillStyle = "#c59cff";
+            ctx.beginPath();
+            ctx.arc(0, 0, powerup.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#f4eaff";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-7, 4);
+            ctx.lineTo(0, -6);
+            ctx.lineTo(0, 4);
+            ctx.lineTo(7, -6);
+            ctx.stroke();
+            ctx.restore();
+          }
           for (const heart of hearts) {
             ctx.save();
             ctx.translate(heart.x, heart.y);
@@ -718,8 +785,13 @@
             ctx.save();
             ctx.shadowBlur = 14;
             ctx.shadowColor = "#63f2d9";
-            ctx.fillStyle = "#b7fff3";
-            ctx.fillRect(b.x - 2, b.y - 11, 4, 15);
+            ctx.strokeStyle = "#b7fff3";
+            ctx.lineWidth = 4;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(b.x, b.y);
+            ctx.lineTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025);
+            ctx.stroke();
             ctx.restore();
           }
           for (const b of enemyBullets) {
