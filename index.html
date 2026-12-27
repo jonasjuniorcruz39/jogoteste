@@ -783,11 +783,11 @@
         window.addEventListener("keyup", (e) => keys.delete(e.key));
         window.addEventListener("blur", () => keys.clear());
         canvas.addEventListener("pointerdown", (e) => {
-          // Toque/mouse move a nave; botão esquerdo também segura o disparo.
-          if (e.pointerType === "touch" || e.pointerType === "mouse") {
+          // Mouse só dispara. O toque na arena ainda direciona horizontalmente.
+          if (e.pointerType === "mouse" && e.button === 0) keys.add(" ");
+          if (e.pointerType === "touch") {
             const r = canvas.getBoundingClientRect();
             pointer = ((e.clientX - r.left) / r.width) * w;
-            if (e.pointerType === "mouse" && e.button === 0) keys.add(" ");
             canvas.setPointerCapture(e.pointerId);
           }
         });
@@ -796,9 +796,7 @@
             const r = canvas.getBoundingClientRect();
             pointer = ((e.clientX - r.left) / r.width) * w;
           } else if (e.pointerType === "mouse") {
-            // O cursor continua controlando a nave, mesmo sem apertar o botão.
-            const r = canvas.getBoundingClientRect();
-            pointer = ((e.clientX - r.left) / r.width) * w;
+            // Arrastar com botão esquerdo mantém o disparo, sem mover a nave.
             if (e.buttons & 1) keys.add(" ");
             else keys.delete(" ");
           }
