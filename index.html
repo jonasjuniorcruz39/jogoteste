@@ -25,6 +25,7 @@
       </header>
       <section class="frame" aria-label="Área do jogo">
         <canvas id="game" aria-label="Jogo Órbita"></canvas>
+        <button id="pause" aria-label="Pausar partida">Pausar</button>
         <div class="overlay" id="overlay">
           <div class="card">
             <div class="eyebrow" id="eyebrow">Missão pronta</div>
@@ -33,16 +34,23 @@
               Desvie dos disparos, elimine as naves inimigas e pegue os escudos.
               O escudo protege por 7 segundos. Corações recuperam vidas perdidas
               (até três). O bônus roxo libera tiros triplos por 10 segundos.
-              Cada nave inimiga cai com um tiro. No cooperativo, os dois
-              cada jogador controla sua nave e tem três vidas próprias.
+              Cada nave inimiga cai com um tiro.
             </p>
-            <button id="start">Iniciar jogo</button>
-            <div class="room-controls">
+            <div id="mainMenu" class="menu-section">
+              <button id="start">Singleplayer</button>
+              <button id="openMultiplayer">Multiplayer</button>
+            </div>
+            <div id="roomMenu" class="room-controls menu-section hidden">
+              <button id="backMenu" class="secondary-button">Voltar</button>
               <div class="eyebrow">Cooperativo online</div>
               <div class="room-actions"><button id="createRoom">Criar sala</button></div>
               <input id="roomCode" maxlength="6" placeholder="Código da sala" aria-label="Código da sala">
               <div class="room-actions"><button id="joinRoom">Entrar na sala</button></div>
               <div id="roomStatus" role="status"></div>
+            </div>
+            <div id="pauseMenu" class="menu-section hidden">
+              <button id="resume">Continuar</button>
+              <button id="restart">Recomeçar</button>
             </div>
           </div>
         </div>
