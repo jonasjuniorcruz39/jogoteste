@@ -783,10 +783,11 @@
         window.addEventListener("keyup", (e) => keys.delete(e.key));
         window.addEventListener("blur", () => keys.clear());
         canvas.addEventListener("pointerdown", (e) => {
-          // Toque na arena direciona a nave horizontalmente em dispositivos móveis.
-          if (e.pointerType === "touch") {
+          // Toque/mouse move a nave; botão esquerdo também segura o disparo.
+          if (e.pointerType === "touch" || e.pointerType === "mouse") {
             const r = canvas.getBoundingClientRect();
             pointer = ((e.clientX - r.left) / r.width) * w;
+            if (e.pointerType === "mouse" && e.button === 0) keys.add(" ");
             canvas.setPointerCapture(e.pointerId);
           }
         });
@@ -794,10 +795,22 @@
           if (e.pointerType === "touch" && e.buttons) {
             const r = canvas.getBoundingClientRect();
             pointer = ((e.clientX - r.left) / r.width) * w;
+          } else if (e.pointerType === "mouse") {
+            // O cursor continua controlando a nave, mesmo sem apertar o botão.
+            const r = canvas.getBoundingClientRect();
+            pointer = ((e.clientX - r.left) / r.width) * w;
+            if (e.buttons & 1) keys.add(" ");
+            else keys.delete(" ");
           }
         });
-        canvas.addEventListener("pointerup", () => (pointer = null));
-        canvas.addEventListener("pointercancel", () => (pointer = null));
+        canvas.addEventListener("pointerup", (e) => {
+          if (e.pointerType === "touch") pointer = null;
+          if (e.pointerType === "mouse" && e.button === 0) keys.delete(" ");
+        });
+        canvas.addEventListener("pointercancel", () => {
+          pointer = null;
+          keys.delete(" ");
+        });
         document.querySelectorAll("[data-dir]").forEach((b) => {
           // Botões de toque para mover para os lados.
           const key = b.dataset.dir === "-1" ? "ArrowLeft" : "ArrowRight";
