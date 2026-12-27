@@ -319,6 +319,9 @@
           fireCooldown = 0;
         let peer = null, roomConnection = null, multiplayer = false,
           isRoomHost = false, remoteKeys = [], lastSync = 0;
+        // `peer` identifica este navegador no PeerJS. `roomConnection` liga os
+        // dois navegadores; só o anfitrião calcula a partida. O convidado envia
+        // teclas e recebe cópias do estado do jogo.
         let audio = null;
         const ship = { x: 480, y: 465, r: 15, speed: 460, tilt: 0 };
         const ship2 = { x: 660, y: 465, r: 15, speed: 460, tilt: 0 };
@@ -420,6 +423,8 @@
           last = performance.now();
           requestAnimationFrame(loop);
         }
+        // O anfitrião envia uma fotografia da partida a cada 80 ms. Ela contém
+        // posições, vidas, tiros, inimigos e bônus para o convidado desenhar igual.
         function sendRoomState(now) {
           if (!multiplayer || !isRoomHost || !roomConnection || !roomConnection.open || now - lastSync < 80) return;
           lastSync = now;
@@ -430,6 +435,8 @@
             shields, hearts, powerups, particles, shake,
           });
         }
+        // O convidado aplica a fotografia recebida; ele não simula inimigos por
+        // conta própria, evitando que cada navegador tenha uma partida diferente.
         function receiveRoomState(state) {
           multiplayer = state.multiplayer !== false;
           running = state.running;
@@ -457,11 +464,15 @@
           else if (ended) finish(state.endReason || "lives");
           draw();
         }
+        // O convidado transmite somente as teclas pressionadas. A simulação e as
+        // colisões continuam sendo calculadas no navegador do anfitrião.
         function sendRoomInput() {
           if (multiplayer && !isRoomHost && roomConnection?.open) {
             roomConnection.send({ type: "input", keys: [...keys] });
           }
         }
+        // Liga o canal de dados WebRTC. PeerJS usa seu serviço para apresentar
+        // os navegadores; depois disso, as mensagens do jogo vão diretamente entre eles.
         function setRoomConnection(connection, hostSide) {
           roomConnection = connection;
           connection.on("open", () => {
@@ -478,6 +489,8 @@
             if (!hostSide) { running = false; overlay.classList.remove("hidden"); }
           });
         }
+        // Criar sala: o código vira o identificador PeerJS do anfitrião.
+        // Quem conhece o código pode pedir conexão; só aceitamos um convidado.
         document.querySelector("#createRoom").addEventListener("click", () => {
           if (!window.Peer) { roomStatus.textContent = "Não foi possível carregar a conexão online. Recarregue a página."; return; }
           const code = Math.random().toString(36).slice(2, 8).padEnd(6, "0").toUpperCase();
@@ -492,6 +505,8 @@
           });
           peer.on("error", () => { roomStatus.textContent = "Não foi possível criar a sala. Tente outro código."; });
         });
+        // Entrar: o convidado abre seu PeerJS e conecta ao identificador formado
+        // pelo prefixo fixo `orbita-` mais o código informado na tela.
         document.querySelector("#joinRoom").addEventListener("click", () => {
           if (!window.Peer) { roomStatus.textContent = "Não foi possível carregar a conexão online. Recarregue a página."; return; }
           const code = roomCodeInput.value.trim().toLowerCase();
@@ -564,6 +579,8 @@
           score += dt * 10;
           scoreEl.textContent = String(Math.floor(score)).padStart(4, "0");
           // A dificuldade aumenta gradualmente e eleva a quantidade de inimigos.
+          // Multiplayer tem mais inimigos. P1 usa as teclas locais; P2 usa as
+          // teclas recebidas do convidado. Cada piloto move e dispara sua nave.
           const difficulty = Math.min(1, elapsed / 65),
             maxEnemies = Math.min(9, 2 + Math.floor(elapsed / 20) + (multiplayer ? 1 : 0));
           const p1x = (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? -1 : 0) + (keys.has("ArrowRight") || keys.has("d") || keys.has("D") ? 1 : 0);
