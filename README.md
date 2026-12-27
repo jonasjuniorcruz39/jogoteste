@@ -31,5 +31,7 @@ Os dois precisam manter a página aberta e conectada. O modo usa PeerJS para aju
 
 ## Arquivos
 
-- `index.html` — jogo completo, interface, gráficos e lógica do jogo.
+- `index.html` — estrutura e interface da página.
+- `style.css` — aparência e layout.
+- `game.js` — lógica do jogo, controles, desenho e multiplayer.
 - `README.md` — estas instruções.
