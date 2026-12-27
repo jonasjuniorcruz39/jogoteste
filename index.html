@@ -226,8 +226,8 @@
             <h2 id="title">Pronto para decolar?</h2>
             <p id="message">
               Desvie dos disparos, elimine as naves inimigas e pegue os escudos.
-              O escudo protege por 7 segundos. Cada nave inimiga cai com um
-              tiro.
+              O escudo protege por 7 segundos. Corações recuperam vidas perdidas
+              (até três). Cada nave inimiga cai com um tiro.
             </p>
             <button id="start">Iniciar jogo</button>
           </div>
@@ -269,6 +269,7 @@
           elapsed = 0,
           spawn = 0,
           shieldSpawn = 0,
+          heartSpawn = 10,
           shieldTime = 0,
           shake = 0,
           lives = 3;
@@ -277,6 +278,7 @@
           bullets = [],
           enemyBullets = [],
           shields = [],
+          hearts = [],
           particles = [],
           stars = [],
           keys = new Set(),
@@ -348,12 +350,14 @@
           elapsed = 0;
           spawn = 0.8;
           shieldSpawn = 4;
+          heartSpawn = 10;
           shieldTime = 0;
           lives = 3;
           enemies = [];
           bullets = [];
           enemyBullets = [];
           shields = [];
+          hearts = [];
           particles = [];
           fireCooldown = 0;
           ship.x = w / 2;
@@ -479,6 +483,20 @@
             });
             shieldSpawn = rand(9, 13);
           }
+          // Só cria corações quando o jogador perdeu pelo menos uma vida.
+          if (lives < 3) {
+            heartSpawn -= dt;
+            if (heartSpawn <= 0) {
+              hearts.push({
+                x: rand(45, w - 45),
+                y: -18,
+                r: 12,
+                vy: 140,
+                phase: rand(0, 6),
+              });
+              heartSpawn = rand(12, 17);
+            }
+          }
           for (const e of enemies) {
             // Inimigos deslizam, miram no jogador e atiram em intervalos próprios.
             e.phase += dt;
@@ -562,6 +580,22 @@
             }
           }
           shields = shields.filter((c) => !c.got && c.y < h + 20);
+          for (const heart of hearts) {
+            heart.y += heart.vy * dt;
+            heart.phase += dt * 4;
+            if (
+              Math.hypot(heart.x - ship.x, heart.y - ship.y) <
+              heart.r + ship.r + 3
+            ) {
+              if (lives < 3) {
+                lives += 1;
+                burst(heart.x, heart.y, "#ff789c", 16);
+                sound("shield");
+              }
+              heart.got = true;
+            }
+          }
+          hearts = hearts.filter((heart) => !heart.got && heart.y < h + 20);
           for (const p of particles) {
             p.x += p.vx * dt;
             p.y += p.vy * dt;
@@ -628,6 +662,25 @@
             ctx.strokeStyle = "#e5fbff";
             ctx.lineWidth = 1.5;
             ctx.stroke();
+            ctx.restore();
+          }
+          for (const heart of hearts) {
+            ctx.save();
+            ctx.translate(heart.x, heart.y);
+            ctx.scale(
+              1 + Math.sin(heart.phase) * 0.08,
+              1 + Math.sin(heart.phase) * 0.08,
+            );
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = "#ff527e";
+            ctx.fillStyle = "#ff789c";
+            ctx.beginPath();
+            ctx.moveTo(0, 10);
+            ctx.bezierCurveTo(-17, 0, -11, -12, -4, -9);
+            ctx.bezierCurveTo(-1, -8, 0, -5, 0, -3);
+            ctx.bezierCurveTo(0, -5, 1, -8, 4, -9);
+            ctx.bezierCurveTo(11, -12, 17, 0, 0, 10);
+            ctx.fill();
             ctx.restore();
           }
           for (const e of enemies) {
