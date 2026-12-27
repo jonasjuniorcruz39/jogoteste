@@ -38,6 +38,8 @@
     pulseCooldown = 0,
     wave = 1,
     bossWave = 0,
+    savedWave = Math.max(1, Number(localStorage.getItem("orbita-onda-salva") || 1)),
+    waveBannerTime = 0,
     kills = 0,
     boss = null,
     shake = 0,
@@ -170,8 +172,13 @@
     killsEl.textContent = "0";
     waveInfo.textContent = "Onda 1 · 0 abates";
   }
-  function begin() {
+  function begin(startWave = 1) {
     reset();
+    wave = startWave;
+    bossWave = startWave - 1;
+    elapsed = (startWave - 1) * 15;
+    waveBannerTime = 2.8;
+    waveInfo.textContent = `Onda ${wave} · ${kills} abates`;
     running = true;
     ended = false;
     paused = false;
@@ -184,6 +191,7 @@
     pauseButton.classList.toggle("visible", !multiplayer);
     document.querySelector("#exitGame").hidden = multiplayer;
     document.querySelector("#leaveRoom").hidden = !multiplayer;
+    document.querySelector("#continueWave").hidden = true;
     pauseButton.textContent = "Pausar";
     last = performance.now();
     requestAnimationFrame(loop);
@@ -233,6 +241,8 @@
       kills,
       wave,
       bossWave,
+      savedWave,
+      waveBannerTime,
       boss,
       endReason,
       shieldTime,
@@ -266,6 +276,8 @@
     kills = state.kills || 0;
     wave = state.wave || 1;
     bossWave = state.bossWave || 0;
+    savedWave = state.savedWave || savedWave;
+    waveBannerTime = state.waveBannerTime || 0;
     boss = state.boss || null;
     shieldTime = state.shieldTime;
     dashTime = state.dashTime || 0;
@@ -291,8 +303,7 @@
       document.querySelector("#controlGuide").classList.remove("hidden");
       document.querySelector("#mobileControls").classList.remove("hidden");
       waveInfo.hidden = false;
-    }
-    else if (ended && !overlay.classList.contains("hidden")) return;
+    } else if (ended && !overlay.classList.contains("hidden")) return;
     else if (ended) finish(state.endReason || "lives");
     draw();
   }
@@ -311,7 +322,9 @@
       roomStatus.textContent = hostSide
         ? "Jogador 2 conectado! Partida iniciando…"
         : "Você entrou como Jogador 2 (nave azul). Aguardando o anfitrião…";
-      connectionStatus.textContent = hostSide ? "Cooperativo · anfitrião" : "Cooperativo · Jogador 2";
+      connectionStatus.textContent = hostSide
+        ? "Cooperativo · anfitrião"
+        : "Cooperativo · Jogador 2";
       document.querySelector("#leaveRoom").hidden = false;
       if (hostSide) begin();
     });
@@ -420,6 +433,14 @@
     isRoomHost = false;
     begin();
   });
+  document.querySelector("#continueWave").addEventListener("click", () => {
+    peer?.destroy();
+    peer = null;
+    roomConnection = null;
+    multiplayer = false;
+    isRoomHost = false;
+    begin(savedWave);
+  });
   document.querySelector("#resume").addEventListener("click", togglePause);
   document.querySelector("#pause").addEventListener("click", togglePause);
   document.querySelector("#restart").addEventListener("click", () => {
@@ -466,12 +487,16 @@
     document.querySelector("#title").textContent =
       reason === "breach"
         ? "A defesa da borda caiu!"
-        : "As duas naves foram destruídas!";
+        : multiplayer
+          ? "As naves foram destruídas!"
+          : "Sua nave foi destruída!";
     document.querySelector("#message").textContent =
       reason === "breach"
         ? `A defesa da borda caiu. Pontos: ${Math.floor(score)} · abates: ${kills} · onda: ${wave} · tempo: ${elapsed.toFixed(1)} s.`
         : `Pontos: ${Math.floor(score)} · abates: ${kills} · onda: ${wave} · tempo: ${elapsed.toFixed(1)} s.`;
-    startButton.textContent = "Jogar de novo";
+    startButton.textContent = "Começar do início";
+    document.querySelector("#continueWave").hidden = multiplayer || savedWave <= 1;
+    document.querySelector("#continueWave").textContent = `Continuar da onda ${savedWave}`;
     overlay.classList.remove("hidden");
     draw();
   }
@@ -508,10 +533,27 @@
     // Atualiza a simulação. dt é o tempo desde o quadro anterior, em segundos.
     elapsed += dt;
     score += dt * 10;
-    wave = 1 + Math.floor(elapsed / 15);
+    const nextWave = 1 + Math.floor(elapsed / 15);
+    if (nextWave !== wave) {
+      wave = nextWave;
+      waveBannerTime = 2.8;
+      if (wave > savedWave) {
+        savedWave = wave;
+        localStorage.setItem("orbita-onda-salva", String(savedWave));
+      }
+    }
+    waveBannerTime = Math.max(0, waveBannerTime - dt);
     if (wave % 3 === 0 && bossWave !== wave) {
       bossWave = wave;
-      boss = { x: w / 2, y: 88, r: 42, hp: 14 + wave, maxHp: 14 + wave, phase: 0, fireTimer: 1 };
+      boss = {
+        x: w / 2,
+        y: 88,
+        r: 42,
+        hp: 14 + wave,
+        maxHp: 14 + wave,
+        phase: 0,
+        fireTimer: 1,
+      };
     }
     if (boss) {
       boss.phase += dt;
@@ -522,8 +564,16 @@
         if (lives > 0) targets.push(ship);
         if (multiplayer && lives2 > 0) targets.push(ship2);
         for (const target of targets) {
-          const dx = target.x - boss.x, dy = target.y - boss.y, len = Math.hypot(dx, dy) || 1;
-          enemyBullets.push({ x: boss.x, y: boss.y + 25, vx: dx / len * 210, vy: dy / len * 210, r: 6 });
+          const dx = target.x - boss.x,
+            dy = target.y - boss.y,
+            len = Math.hypot(dx, dy) || 1;
+          enemyBullets.push({
+            x: boss.x,
+            y: boss.y + 25,
+            vx: (dx / len) * 210,
+            vy: (dy / len) * 210,
+            r: 6,
+          });
         }
         boss.fireTimer = 1.4;
       }
@@ -531,9 +581,19 @@
     dashTime = Math.max(0, dashTime - dt);
     dashCooldown = Math.max(0, dashCooldown - dt);
     pulseCooldown = Math.max(0, pulseCooldown - dt);
-    if (lives > 0 && keys.has("Shift") && dashCooldown <= 0) { dashTime = 1.2; dashCooldown = 8; }
-    if (multiplayer && lives2 > 0 && remoteKeys.includes("e") && pulseCooldown <= 0) {
-      enemyBullets = enemyBullets.filter((b) => Math.hypot(b.x - ship2.x, b.y - ship2.y) > 190);
+    if (lives > 0 && keys.has("Shift") && dashCooldown <= 0) {
+      dashTime = 1.2;
+      dashCooldown = 8;
+    }
+    if (
+      multiplayer &&
+      lives2 > 0 &&
+      remoteKeys.includes("e") &&
+      pulseCooldown <= 0
+    ) {
+      enemyBullets = enemyBullets.filter(
+        (b) => Math.hypot(b.x - ship2.x, b.y - ship2.y) > 190,
+      );
       burst(ship2.x, ship2.y, "#65d9ff", 22);
       pulseCooldown = 10;
     }
@@ -546,7 +606,10 @@
     const difficulty = Math.min(1, elapsed / 65),
       maxEnemies = Math.min(
         10,
-        2 + Math.floor(elapsed / 20) + (multiplayer ? 2 : 0) + Math.min(3, Math.floor(kills / 8)),
+        2 +
+          Math.floor(elapsed / 20) +
+          (multiplayer ? 2 : 0) +
+          Math.min(3, Math.floor(kills / 8)),
       );
     const p1x =
       (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? -1 : 0) +
@@ -578,7 +641,13 @@
         : 0);
     if (lives > 0) {
       const dir = p1x;
-      ship.x = Math.max(25, Math.min(w - 25, ship.x + dir * ship.speed * dt * (dashTime > 0 ? 1.8 : 1)));
+      ship.x = Math.max(
+        25,
+        Math.min(
+          w - 25,
+          ship.x + dir * ship.speed * dt * (dashTime > 0 ? 1.8 : 1),
+        ),
+      );
       ship.y = Math.max(55, Math.min(h - 35, ship.y + p1y * ship.speed * dt));
       ship.tilt += (dir * 0.35 - ship.tilt) * Math.min(1, dt * 9);
     }
@@ -1000,7 +1069,12 @@
       ctx.fillStyle = "#fff";
       ctx.fillRect(-boss.r, -boss.r - 14, boss.r * 2, 6);
       ctx.fillStyle = "#ffb347";
-      ctx.fillRect(-boss.r, -boss.r - 14, boss.r * 2 * boss.hp / boss.maxHp, 6);
+      ctx.fillRect(
+        -boss.r,
+        -boss.r - 14,
+        (boss.r * 2 * boss.hp) / boss.maxHp,
+        6,
+      );
       ctx.restore();
     }
     for (const b of bullets) {
@@ -1041,6 +1115,18 @@
     if (shieldTime > 0) {
       if (lives > 0) drawShield(ship);
       if (multiplayer && lives2 > 0) drawShield(ship2);
+    }
+    if (waveBannerTime > 0 && running) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, waveBannerTime / 1.2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 48px system-ui, sans-serif";
+      ctx.fillStyle = "#ff718d";
+      ctx.shadowColor = "#ff315d";
+      ctx.shadowBlur = 24;
+      ctx.fillText(wave % 3 === 0 ? `ONDA ${wave} · CHEFE` : `ONDA ${wave}`, w / 2, h / 2);
+      ctx.restore();
     }
     ctx.restore();
   }

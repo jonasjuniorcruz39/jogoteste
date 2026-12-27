@@ -12,6 +12,7 @@ Jogo de nave em HTML, CSS e JavaScript. Abra `index.html` em um navegador para j
 - **Singleplayer:** pause pelo botão ou com `Esc`; no cooperativo, a partida não pausa.
 - **Cooperativo:** P1 pode usar `Shift` para um impulso veloz; P2 pode usar `E` para limpar disparos próximos.
 - **Ondas e chefes:** as ondas avançam com o tempo e um chefe aparece a cada terceira onda.
+- **Progresso:** depois de uma derrota solo, você pode continuar do início da última onda alcançada ou começar na onda 1.
 - **Naves inimigas:** cada uma é destruída com um tiro. Se escaparem pela borda inferior, removem vidas da defesa da borda.
 
 Em telas sensíveis ao toque, use os botões direcionais e o botão de tiro exibidos abaixo do jogo.
