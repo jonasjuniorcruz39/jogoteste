@@ -424,24 +424,25 @@
           if (!multiplayer || !isRoomHost || !roomConnection || !roomConnection.open || now - lastSync < 80) return;
           lastSync = now;
           roomConnection.send({
-            type: "state", running, ended, score, elapsed, lives, lives2, borderLives,
+            type: "state", multiplayer: true, running, ended, score, elapsed, lives, lives2, borderLives,
             endReason,
             shieldTime, tripleShotTime, ship, ship2, enemies, bullets, enemyBullets,
             shields, hearts, powerups, particles, shake,
           });
         }
         function receiveRoomState(state) {
+          multiplayer = state.multiplayer !== false;
           running = state.running;
           ended = state.ended;
           score = state.score;
           elapsed = state.elapsed;
           lives = state.lives;
-          lives2 = state.lives2;
+          lives2 = state.lives2 ?? 3;
           borderLives = state.borderLives;
           shieldTime = state.shieldTime;
           tripleShotTime = state.tripleShotTime;
           Object.assign(ship, state.ship);
-          Object.assign(ship2, state.ship2);
+          if (state.ship2) Object.assign(ship2, state.ship2);
           enemies = state.enemies;
           bullets = state.bullets;
           enemyBullets = state.enemyBullets;
@@ -464,7 +465,7 @@
         function setRoomConnection(connection, hostSide) {
           roomConnection = connection;
           connection.on("open", () => {
-            roomStatus.textContent = hostSide ? "Jogador conectado! Partida iniciando…" : "Conectado! Aguardando o anfitrião…";
+            roomStatus.textContent = hostSide ? "Jogador 2 conectado! Partida iniciando…" : "Você entrou como Jogador 2 (nave azul). Aguardando o anfitrião…";
             if (hostSide) begin();
           });
           connection.on("data", (message) => {
