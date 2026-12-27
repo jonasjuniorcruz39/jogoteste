@@ -472,7 +472,7 @@
     // Atualiza a simulação. dt é o tempo desde o quadro anterior, em segundos.
     elapsed += dt;
     score += dt * 10;
-    wave = 1 + Math.floor(elapsed / 25);
+    wave = 1 + Math.floor(elapsed / 15);
     if (wave % 3 === 0 && bossWave !== wave) {
       bossWave = wave;
       boss = { x: w / 2, y: 88, r: 42, hp: 14 + wave, maxHp: 14 + wave, phase: 0, fireTimer: 1 };
