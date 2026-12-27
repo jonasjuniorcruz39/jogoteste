@@ -204,6 +204,8 @@
   }
   function announceWave(number) {
     shownWave = number;
+    // O aviso é opcional para tolerar HTML antigo ainda guardado no cache.
+    if (!waveBanner) return;
     waveBanner.textContent = number % 3 === 0 ? `ONDA ${number} · CHEFE` : `ONDA ${number}`;
     waveBanner.classList.remove("show");
     void waveBanner.offsetWidth;

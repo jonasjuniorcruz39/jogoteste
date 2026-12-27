@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#090b18" />
     <title>Órbita — duelo espacial</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261227-3">
   </head>
   <body>
     <main class="shell">
@@ -25,6 +25,7 @@
       </header>
       <section class="frame" aria-label="Área do jogo">
         <canvas id="game" aria-label="Jogo Órbita"></canvas>
+        <div id="waveBanner" aria-live="polite"></div>
         <button id="pause" aria-label="Pausar partida">Pausar</button>
         <div class="overlay" id="overlay">
           <div class="card">
@@ -69,6 +70,6 @@
       </div>
     </main>
     <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
-    <script src="game.js"></script>
+    <script src="game.js?v=20261227-3"></script>
   </body>
 </html>
