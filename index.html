@@ -272,7 +272,8 @@
           heartSpawn = 10,
           shieldTime = 0,
           shake = 0,
-          lives = 3;
+          lives = 3,
+          borderLives = 3;
         // Objetos ativos na partida: naves, tiros, bônus e efeitos visuais.
         let enemies = [],
           bullets = [],
@@ -353,6 +354,7 @@
           heartSpawn = 10;
           shieldTime = 0;
           lives = 3;
+          borderLives = 3;
           enemies = [];
           bullets = [];
           enemyBullets = [];
@@ -388,11 +390,11 @@
           document.querySelector("#eyebrow").textContent = "Fim de missão";
           document.querySelector("#title").textContent =
             reason === "breach"
-              ? "Uma nave inimiga escapou!"
+              ? "A defesa da borda caiu!"
               : "As três vidas acabaram!";
           document.querySelector("#message").textContent =
             reason === "breach"
-              ? `Uma nave cruzou a borda inferior. Você fez ${Math.floor(score)} pontos em ${elapsed.toFixed(1)} segundos.`
+              ? `Três naves cruzaram a borda inferior. Você fez ${Math.floor(score)} pontos em ${elapsed.toFixed(1)} segundos.`
               : `Você fez ${Math.floor(score)} pontos e resistiu por ${elapsed.toFixed(1)} segundos. Tente bater seu recorde.`;
           startButton.textContent = "Jogar de novo";
           overlay.classList.remove("hidden");
@@ -519,11 +521,18 @@
               e.fireTimer = rand(1.35, 2.15) / (1 + difficulty * 0.35);
             }
             if (e.y > h) {
-              // Uma nave que passa da borda inferior encerra a partida.
-              finish("breach");
-              return;
+              // Cada nave que escapa consome uma vida da defesa da borda.
+              e.escaped = true;
+              borderLives -= 1;
+              shake = 7;
+              sound("hit");
+              if (borderLives <= 0) {
+                finish("breach");
+                return;
+              }
             }
           }
+          enemies = enemies.filter((e) => !e.escaped);
           for (const b of bullets) b.y += b.vy * dt;
           for (const b of bullets) {
             // Um tiro do jogador elimina a primeira nave inimiga que atingir.
@@ -732,6 +741,7 @@
           }
           ctx.globalAlpha = 1;
           drawLives();
+          drawBorderLives();
           drawShip();
           if (shieldTime > 0) drawShield();
           ctx.restore();
@@ -764,6 +774,23 @@
             ctx.fillStyle = i < lives ? "#74f0d2" : "#ffffff22";
             ctx.shadowColor = i < lives ? "#55e6c2" : "transparent";
             ctx.shadowBlur = i < lives ? 10 : 0;
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        function drawBorderLives() {
+          ctx.save();
+          ctx.fillStyle = "#c5c8e6";
+          ctx.font = "700 12px system-ui, sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText("BORDA", w - 22, 28);
+          for (let i = 0; i < 3; i++) {
+            const x = w - 22 - (i + 1) * 37;
+            ctx.beginPath();
+            ctx.roundRect(x, 38, 30, 8, 4);
+            ctx.fillStyle = i < borderLives ? "#ff8198" : "#ffffff22";
+            ctx.shadowColor = i < borderLives ? "#ff5878" : "transparent";
+            ctx.shadowBlur = i < borderLives ? 10 : 0;
             ctx.fill();
           }
           ctx.restore();
