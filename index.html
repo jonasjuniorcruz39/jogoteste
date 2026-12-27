@@ -103,6 +103,8 @@
         display: grid;
         place-items: center;
         padding: 20px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
         background: linear-gradient(#080a18a8, #080a18d9);
         text-align: center;
       }
@@ -203,6 +205,14 @@
         .below {
           font-size: 0.74rem;
           flex-wrap: wrap;
+        }
+        .overlay {
+          place-items: start center;
+          padding: 12px;
+        }
+        .card {
+          margin: auto 0;
+          padding: 8px 0;
         }
       }
     </style>
