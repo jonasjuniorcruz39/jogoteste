@@ -25,7 +25,7 @@ Em telas sensíveis ao toque, use os botões direcionais e o botão de tiro exib
 
 Os dois precisam manter a página aberta e conectada. O modo usa PeerJS para ajudar os navegadores a se encontrarem; depois, controles e estado da partida são enviados diretamente entre eles. Algumas redes podem impedir a conexão direta.
 
-O menu também permite ajustar o volume e silenciar os efeitos. Durante a partida, a interface mostra a onda e os abates; ao terminar, exibe um resumo com pontuação e tempo.
+Durante a partida, a interface mostra a onda e os abates; ao terminar, exibe um resumo com pontuação e tempo. Há botões para sair da sala online ou voltar ao menu no modo solo.
 
 ## Como o multiplayer funciona
 

@@ -12,9 +12,8 @@
       <header>
         <div>
           <h1>ÓR<span>BITA</span></h1>
-          <p class="tagline">Defenda sua nave contra a esquadrilha inimiga.</p>
         </div>
-        <div class="stats">
+        <div class="stats hidden" id="stats">
           <div class="stat">
             <small>Pontos</small><strong id="score">0000</strong>
           </div>
@@ -29,14 +28,10 @@
         <button id="pause" aria-label="Pausar partida">Pausar</button>
         <div class="overlay" id="overlay">
           <div class="card">
-            <div class="eyebrow" id="eyebrow">Missão pronta</div>
-            <h2 id="title">Pronto para decolar?</h2>
+            <div class="eyebrow" id="eyebrow"></div>
+            <h2 id="title">Escolha seu modo de jogo</h2>
             <p id="message">
-              Desvie dos disparos, elimine as naves inimigas e pegue os escudos.
-              O escudo protege por 7 segundos. Corações recuperam vidas perdidas
-              (até três). O bônus roxo libera tiros triplos por 10 segundos.
-              Cada nave inimiga cai com um tiro. No cooperativo, P1 usa Shift
-              para um impulso veloz; P2 usa E para apagar tiros próximos.
+              Pilote sua nave, derrote a esquadrilha inimiga e sobreviva pelo maior tempo possível.
             </p>
             <div id="mainMenu" class="menu-section">
               <button id="start">Singleplayer</button>
@@ -54,29 +49,22 @@
               <button id="resume">Continuar</button>
               <button id="restart">Recomeçar</button>
             </div>
-            <div id="settingsMenu" class="menu-section">
-              <label for="volume">Volume <input id="volume" type="range" min="0" max="100" value="65"></label>
-              <button id="mute">Silenciar</button>
-            </div>
           </div>
         </div>
       </section>
       <div class="below">
-        <span
-          ><b>← → ↑ ↓</b> ou <b>W A S D</b> para mover · <b>Espaço</b> para
-          atirar</span
-        >
-        <div class="mobile-controls">
+        <span id="controlGuide" class="hidden"><b>Mover:</b> ← → ↑ ↓ / W A S D · <b>Atirar:</b> Espaço / clique esquerdo · <b>P1 impulso:</b> Shift · <b>P2 pulso:</b> E · <b>Pausar:</b> Esc (solo)</span>
+        <div class="mobile-controls hidden" id="mobileControls">
           <button data-dir="-1" aria-label="Mover para a esquerda">◀</button
           ><button data-dir="1" aria-label="Mover para a direita">▶</button
           ><button data-key="ArrowUp" aria-label="Mover para frente">▲</button
           ><button data-key="ArrowDown" aria-label="Mover para trás">▼</button
           ><button id="fireTouch" aria-label="Atirar">✦</button>
         </div>
-        <span>Desvie. Sobreviva. Repita.</span>
         <span id="connectionStatus" aria-live="polite"></span>
         <button id="leaveRoom" class="secondary-button" hidden>Sair da sala</button>
-        <span id="waveInfo">Onda 1 · 0 abates</span>
+        <button id="exitGame" class="secondary-button" hidden>Voltar ao menu</button>
+        <span id="waveInfo" hidden>Onda 1 · 0 abates</span>
       </div>
     </main>
     <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>

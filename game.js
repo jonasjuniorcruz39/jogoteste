@@ -69,7 +69,7 @@
   const ship = { x: 480, y: 465, r: 15, speed: 460, tilt: 0 };
   const ship2 = { x: 660, y: 465, r: 15, speed: 460, tilt: 0 };
   let fireCooldown2 = 0;
-  let masterGain = null, muted = false;
+  let masterGain = null;
   bestEl.textContent = String(best).padStart(4, "0");
   function resize() {
     // Mantém o canvas nítido em telas de diferentes tamanhos e densidades.
@@ -97,7 +97,7 @@
       audio ||= new (window.AudioContext || window.webkitAudioContext)();
       masterGain ||= audio.createGain();
       masterGain.connect(audio.destination);
-      masterGain.gain.value = muted ? 0 : Number(document.querySelector("#volume").value) / 100;
+      masterGain.gain.value = 0.65;
       if (audio.state === "suspended") audio.resume();
       const now = audio.currentTime,
         osc = audio.createOscillator(),
@@ -177,7 +177,13 @@
     paused = false;
     endReason = "lives";
     overlay.classList.add("hidden");
+    document.querySelector("#stats").classList.remove("hidden");
+    document.querySelector("#controlGuide").classList.remove("hidden");
+    document.querySelector("#mobileControls").classList.remove("hidden");
+    waveInfo.hidden = false;
     pauseButton.classList.toggle("visible", !multiplayer);
+    document.querySelector("#exitGame").hidden = multiplayer;
+    document.querySelector("#leaveRoom").hidden = !multiplayer;
     pauseButton.textContent = "Pausar";
     last = performance.now();
     requestAnimationFrame(loop);
@@ -279,7 +285,13 @@
     scoreEl.textContent = String(Math.floor(score)).padStart(4, "0");
     killsEl.textContent = String(kills);
     waveInfo.textContent = `Onda ${wave} · ${kills} abates`;
-    if (running) overlay.classList.add("hidden");
+    if (running) {
+      overlay.classList.add("hidden");
+      document.querySelector("#stats").classList.remove("hidden");
+      document.querySelector("#controlGuide").classList.remove("hidden");
+      document.querySelector("#mobileControls").classList.remove("hidden");
+      waveInfo.hidden = false;
+    }
     else if (ended && !overlay.classList.contains("hidden")) return;
     else if (ended) finish(state.endReason || "lives");
     draw();
@@ -341,6 +353,7 @@
     multiplayer = true;
     isRoomHost = true;
     roomStatus.textContent = `Sala ${code} criada. Compartilhe o código e aguarde o outro jogador.`;
+    document.querySelector("#leaveRoom").hidden = false;
     roomCodeInput.value = code;
     peer.on("connection", (connection) => {
       if (roomConnection) {
@@ -371,6 +384,7 @@
     multiplayer = true;
     isRoomHost = false;
     roomStatus.textContent = "Conectando à sala…";
+    document.querySelector("#leaveRoom").hidden = false;
     peer.on("open", () =>
       setRoomConnection(
         peer.connect(`orbita-${code}`, { reliable: true }),
@@ -392,8 +406,11 @@
     multiplayer = false;
     isRoomHost = false;
     roomStatus.textContent = "";
+    document.querySelector("#leaveRoom").hidden = true;
     roomMenu.classList.add("hidden");
     mainMenu.classList.remove("hidden");
+    document.querySelector("#controlGuide").classList.add("hidden");
+    document.querySelector("#mobileControls").classList.add("hidden");
   });
   startButton.addEventListener("click", () => {
     peer?.destroy();
@@ -410,6 +427,25 @@
     pauseMenu.classList.add("hidden");
     mainMenu.classList.remove("hidden");
     begin();
+  });
+  document.querySelector("#exitGame").addEventListener("click", () => {
+    running = false;
+    paused = false;
+    ended = false;
+    multiplayer = false;
+    pauseButton.classList.remove("visible");
+    document.querySelector("#exitGame").hidden = true;
+    pauseMenu.classList.add("hidden");
+    roomMenu.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+    startButton.textContent = "Singleplayer";
+    document.querySelector("#eyebrow").textContent = "Missão pronta";
+    document.querySelector("#title").textContent = "Escolha seu modo de jogo";
+    document.querySelector("#stats").classList.add("hidden");
+    document.querySelector("#controlGuide").classList.add("hidden");
+    document.querySelector("#mobileControls").classList.add("hidden");
+    waveInfo.hidden = true;
+    overlay.classList.remove("hidden");
   });
   function finish(reason = "lives") {
     // Mostra um motivo diferente caso as vidas acabem ou uma nave escape.
@@ -1224,21 +1260,6 @@
       sendRoomInput();
     }),
   );
-  const volumeControl = document.querySelector("#volume");
-  const muteButton = document.querySelector("#mute");
-  volumeControl.value = localStorage.getItem("orbita-volume") || "65";
-  muted = localStorage.getItem("orbita-muted") === "true";
-  muteButton.textContent = muted ? "Ativar som" : "Silenciar";
-  volumeControl.addEventListener("input", () => {
-    localStorage.setItem("orbita-volume", volumeControl.value);
-    if (masterGain) masterGain.gain.value = muted ? 0 : Number(volumeControl.value) / 100;
-  });
-  muteButton.addEventListener("click", () => {
-    muted = !muted;
-    localStorage.setItem("orbita-muted", String(muted));
-    muteButton.textContent = muted ? "Ativar som" : "Silenciar";
-    if (masterGain) masterGain.gain.value = muted ? 0 : Number(volumeControl.value) / 100;
-  });
   document.querySelector("#leaveRoom").addEventListener("click", () => {
     roomConnection?.close();
     peer?.destroy();
@@ -1254,6 +1275,10 @@
     pauseMenu.classList.add("hidden");
     mainMenu.classList.remove("hidden");
     document.querySelector("#leaveRoom").hidden = true;
+    document.querySelector("#stats").classList.add("hidden");
+    document.querySelector("#controlGuide").classList.add("hidden");
+    document.querySelector("#mobileControls").classList.add("hidden");
+    waveInfo.hidden = true;
     overlay.classList.remove("hidden");
     pauseButton.classList.remove("visible");
     draw();
