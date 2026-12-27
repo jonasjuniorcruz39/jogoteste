@@ -113,6 +113,9 @@
       .secondary-button { background: #343650; color: #f0f1ff; box-shadow: none; }
       #pause { display: none; position: absolute; z-index: 2; top: 12px; left: 50%; transform: translateX(-50%); padding: 8px 13px; font-size: .8rem; }
       #pause.visible { display: block; }
+      #waveBanner { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; pointer-events: none; color: #ff718d; font-size: clamp(2rem, 7vw, 3.6rem); font-weight: 950; text-shadow: 0 0 18px #ff315d, 0 3px 12px #000; opacity: 0; }
+      #waveBanner.show { animation: wave-announcement 2.8s ease-out both; }
+      @keyframes wave-announcement { 0% { opacity: 0; transform: scale(.78); } 12% { opacity: 1; transform: scale(1); } 72% { opacity: 1; } 100% { opacity: 0; transform: scale(1.08); } }
       .eyebrow {
         color: #aaa4ff;
         font-weight: 750;

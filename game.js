@@ -15,6 +15,7 @@
     waveInfo = document.querySelector("#waveInfo");
   const roomStatus = document.querySelector("#roomStatus"),
     roomCodeInput = document.querySelector("#roomCode");
+  const waveBanner = document.querySelector("#waveBanner");
   let w = 960,
     h = 540,
     dpr = 1,
@@ -38,8 +39,12 @@
     pulseCooldown = 0,
     wave = 1,
     bossWave = 0,
-    savedWave = Math.max(1, Number(localStorage.getItem("orbita-onda-salva") || 1)),
+    savedWave = Math.max(
+      1,
+      Number(localStorage.getItem("orbita-onda-salva") || 1),
+    ),
     waveBannerTime = 0,
+    shownWave = 0,
     kills = 0,
     boss = null,
     shake = 0,
@@ -179,6 +184,7 @@
     elapsed = (startWave - 1) * 15;
     waveBannerTime = 2.8;
     waveInfo.textContent = `Onda ${wave} · ${kills} abates`;
+    announceWave(wave);
     running = true;
     ended = false;
     paused = false;
@@ -195,6 +201,13 @@
     pauseButton.textContent = "Pausar";
     last = performance.now();
     requestAnimationFrame(loop);
+  }
+  function announceWave(number) {
+    shownWave = number;
+    waveBanner.textContent = number % 3 === 0 ? `ONDA ${number} · CHEFE` : `ONDA ${number}`;
+    waveBanner.classList.remove("show");
+    void waveBanner.offsetWidth;
+    waveBanner.classList.add("show");
   }
   // Pausar só existe no solo; no cooperativo ambos precisam seguir a mesma simulação.
   function togglePause() {
@@ -265,6 +278,7 @@
   // O convidado aplica a fotografia recebida; ele não simula inimigos por
   // conta própria, evitando que cada navegador tenha uma partida diferente.
   function receiveRoomState(state) {
+    if (state.wave && state.wave !== shownWave) announceWave(state.wave);
     multiplayer = state.multiplayer !== false;
     running = state.running;
     ended = state.ended;
@@ -495,8 +509,10 @@
         ? `A defesa da borda caiu. Pontos: ${Math.floor(score)} · abates: ${kills} · onda: ${wave} · tempo: ${elapsed.toFixed(1)} s.`
         : `Pontos: ${Math.floor(score)} · abates: ${kills} · onda: ${wave} · tempo: ${elapsed.toFixed(1)} s.`;
     startButton.textContent = "Começar do início";
-    document.querySelector("#continueWave").hidden = multiplayer || savedWave <= 1;
-    document.querySelector("#continueWave").textContent = `Continuar da onda ${savedWave}`;
+    document.querySelector("#continueWave").hidden =
+      multiplayer || savedWave <= 1;
+    document.querySelector("#continueWave").textContent =
+      `Continuar da onda ${savedWave}`;
     overlay.classList.remove("hidden");
     draw();
   }
@@ -523,10 +539,10 @@
       x: rand(45, w - 45),
       y: -30,
       r: 19,
-      vy: rand(45, 75) + Math.min(65, elapsed * 0.7),
+      vy: rand(35, 58) + Math.min(40, elapsed * 0.45),
       phase: rand(0, Math.PI * 2),
-      drift: rand(28, 62),
-      fireTimer: rand(0.8, 1.8),
+      drift: rand(20, 45),
+      fireTimer: rand(1.4, 2.2),
     });
   }
   function update(dt) {
@@ -537,6 +553,7 @@
     if (nextWave !== wave) {
       wave = nextWave;
       waveBannerTime = 2.8;
+      announceWave(wave);
       if (wave > savedWave) {
         savedWave = wave;
         localStorage.setItem("orbita-onda-salva", String(savedWave));
@@ -575,7 +592,7 @@
             r: 6,
           });
         }
-        boss.fireTimer = 1.4;
+        boss.fireTimer = 2.2;
       }
     }
     dashTime = Math.max(0, dashTime - dt);
@@ -605,11 +622,11 @@
     // teclas recebidas do convidado. Cada piloto move e dispara sua nave.
     const difficulty = Math.min(1, elapsed / 65),
       maxEnemies = Math.min(
-        10,
+        8,
         2 +
-          Math.floor(elapsed / 20) +
-          (multiplayer ? 2 : 0) +
-          Math.min(3, Math.floor(kills / 8)),
+          Math.floor(elapsed / 25) +
+          (multiplayer ? 1 : 0) +
+          Math.min(2, Math.floor(kills / 12)),
       );
     const p1x =
       (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? -1 : 0) +
@@ -708,9 +725,9 @@
     if (spawn <= 0) {
       if (enemies.length < maxEnemies) enemy();
       spawn =
-        Math.max(0.4, 2.1 - difficulty * 1.6) *
-        (multiplayer ? 0.82 : 1) *
-        rand(0.82, 1.18);
+        Math.max(0.55, 2.5 - difficulty * 1.75) *
+        (multiplayer ? 0.9 : 1) *
+        rand(0.9, 1.12);
     }
     shieldSpawn -= dt;
     if (shieldSpawn <= 0) {
@@ -768,7 +785,7 @@
         const dx = target.x - e.x,
           dy = target.y - e.y;
         const len = Math.hypot(dx, dy) || 1;
-        const speed = 205 + Math.min(115, elapsed * 1.2);
+        const speed = 165 + Math.min(80, elapsed * 0.7);
         enemyBullets.push({
           x: e.x,
           y: e.y + e.r * 0.6,
@@ -776,7 +793,7 @@
           vy: (dy / len) * speed,
           r: 5,
         });
-        e.fireTimer = rand(1.35, 2.15) / (1 + difficulty * 0.35);
+        e.fireTimer = rand(2, 2.8) / (1 + difficulty * 0.16);
       }
       if (e.y > h) {
         // Cada nave que escapa consome uma vida da defesa da borda.
@@ -1115,18 +1132,6 @@
     if (shieldTime > 0) {
       if (lives > 0) drawShield(ship);
       if (multiplayer && lives2 > 0) drawShield(ship2);
-    }
-    if (waveBannerTime > 0 && running) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, waveBannerTime / 1.2);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = "900 48px system-ui, sans-serif";
-      ctx.fillStyle = "#ff718d";
-      ctx.shadowColor = "#ff315d";
-      ctx.shadowBlur = 24;
-      ctx.fillText(wave % 3 === 0 ? `ONDA ${wave} · CHEFE` : `ONDA ${wave}`, w / 2, h / 2);
-      ctx.restore();
     }
     ctx.restore();
   }
