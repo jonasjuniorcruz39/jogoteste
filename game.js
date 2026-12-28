@@ -450,12 +450,16 @@
     begin();
   });
   document.querySelector("#continueWave").addEventListener("click", () => {
+    const waveToContinue = Math.max(
+      1,
+      Number(localStorage.getItem("orbita-onda-salva")) || savedWave || 1,
+    );
     peer?.destroy();
     peer = null;
     roomConnection = null;
     multiplayer = false;
     isRoomHost = false;
-    begin(savedWave);
+    begin(waveToContinue);
   });
   document.querySelector("#resume").addEventListener("click", togglePause);
   document.querySelector("#pause").addEventListener("click", togglePause);
@@ -490,6 +494,8 @@
     ended = true;
     endReason = reason;
     paused = false;
+    savedWave = Math.max(savedWave, wave);
+    localStorage.setItem("orbita-onda-salva", String(savedWave));
     pauseButton.classList.remove("visible");
     sound("hit");
     shake = 12;
