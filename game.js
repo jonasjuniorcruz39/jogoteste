@@ -1,9 +1,11 @@
 (() => {
   // Volumes editáveis: use valores entre 0 (mudo) e 1 (volume máximo).
   const AUDIO_VOLUME = {
-    backgroundMusic: 0.2,
-    soundEffects: 0.65,
+    backgroundMusic: 0.3,
+    soundEffects: 0.8,
   };
+  // Alcance máximo de cada disparo inimigo, em pixels.
+  const ENEMY_SHOT_RANGE = 440;
   // Elementos da página usados pelo jogo e o contexto 2D do canvas.
   const canvas = document.querySelector("#game"),
     ctx = canvas.getContext("2d");
@@ -655,9 +657,11 @@
       boss.x = w / 2 + Math.sin(boss.phase) * w * 0.3;
       boss.fireTimer -= dt;
       if (boss.fireTimer <= 0) {
+        // O chefe só mira em pilotos que estão à frente dele na tela.
         const targets = [];
-        if (lives > 0) targets.push(ship);
-        if (multiplayer && lives2 > 0) targets.push(ship2);
+        if (lives > 0 && ship.y > boss.y) targets.push(ship);
+        if (multiplayer && lives2 > 0 && ship2.y > boss.y)
+          targets.push(ship2);
         for (const target of targets) {
           const dx = target.x - boss.x,
             dy = target.y - boss.y,
@@ -668,6 +672,8 @@
             vx: (dx / len) * 210,
             vy: (dy / len) * 210,
             r: 6,
+            range: ENEMY_SHOT_RANGE,
+            traveled: 0,
           });
         }
         boss.fireTimer = 2.2;
@@ -852,25 +858,31 @@
       e.x = Math.max(e.r + 4, Math.min(w - e.r - 4, e.x));
       e.fireTimer -= dt;
       if (e.fireTimer <= 0) {
-        const target =
-          multiplayer &&
-          lives2 > 0 &&
-          (lives <= 0 ||
-            Math.hypot(ship2.x - e.x, ship2.y - e.y) <
-              Math.hypot(ship.x - e.x, ship.y - e.y))
-            ? ship2
-            : ship;
-        const dx = target.x - e.x,
-          dy = target.y - e.y;
-        const len = Math.hypot(dx, dy) || 1;
-        const speed = 165 + Math.min(80, elapsed * 0.7);
-        enemyBullets.push({
-          x: e.x,
-          y: e.y + e.r * 0.6,
-          vx: (dx / len) * speed,
-          vy: (dy / len) * speed,
-          r: 5,
-        });
+        // Naves normais não atiram se todos os pilotos estiverem atrás delas.
+        const targets = [];
+        if (lives > 0 && ship.y > e.y) targets.push(ship);
+        if (multiplayer && lives2 > 0 && ship2.y > e.y) targets.push(ship2);
+        if (targets.length) {
+          const target = targets.reduce((nearest, candidate) =>
+            Math.hypot(candidate.x - e.x, candidate.y - e.y) <
+            Math.hypot(nearest.x - e.x, nearest.y - e.y)
+              ? candidate
+              : nearest,
+          );
+          const dx = target.x - e.x,
+            dy = target.y - e.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const speed = 165 + Math.min(80, elapsed * 0.7);
+          enemyBullets.push({
+            x: e.x,
+            y: e.y + e.r * 0.6,
+            vx: (dx / len) * speed,
+            vy: (dy / len) * speed,
+            r: 5,
+            range: ENEMY_SHOT_RANGE,
+            traveled: 0,
+          });
+        }
         e.fireTimer = rand(2, 2.8) / (1 + difficulty * 0.16);
       }
       if (e.y > h) {
@@ -922,6 +934,7 @@
       // O escudo absorve tiros; sem escudo, cada acerto remove uma vida.
       b.x += b.vx * dt;
       b.y += b.vy * dt;
+      b.traveled = (b.traveled || 0) + Math.hypot(b.vx, b.vy) * dt;
       const hitP1 =
         lives > 0 &&
         dashTime <= 0 &&
@@ -952,7 +965,12 @@
       }
     }
     enemyBullets = enemyBullets.filter(
-      (b) => !b.gone && b.y < h + 20 && b.x > -20 && b.x < w + 20,
+      (b) =>
+        !b.gone &&
+        b.traveled < (b.range || ENEMY_SHOT_RANGE) &&
+        b.y < h + 20 &&
+        b.x > -20 &&
+        b.x < w + 20,
     );
     for (const c of shields) {
       c.y += c.vy * dt;
