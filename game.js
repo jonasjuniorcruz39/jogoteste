@@ -1,4 +1,9 @@
 (() => {
+  // Volumes editáveis: use valores entre 0 (mudo) e 1 (volume máximo).
+  const AUDIO_VOLUME = {
+    backgroundMusic: 0.2,
+    soundEffects: 0.65,
+  };
   // Elementos da página usados pelo jogo e o contexto 2D do canvas.
   const canvas = document.querySelector("#game"),
     ctx = canvas.getContext("2d");
@@ -18,6 +23,7 @@
   const roomStatus = document.querySelector("#roomStatus"),
     roomCodeInput = document.querySelector("#roomCode");
   const waveBanner = document.querySelector("#waveBanner");
+  const backgroundMusic = document.querySelector("#backgroundMusic");
   let w = 960,
     h = 540,
     dpr = 1,
@@ -79,6 +85,17 @@
   const ship2 = { x: 660, y: 465, r: 15, speed: 460, tilt: 0 };
   let fireCooldown2 = 0;
   let masterGain = null;
+  // Tenta tocar ao abrir. Se o navegador bloquear autoplay, inicia no primeiro toque/clique/tecla.
+  backgroundMusic.volume = AUDIO_VOLUME.backgroundMusic;
+  function startBackgroundMusic() {
+    backgroundMusic.play().then(() => {
+      window.removeEventListener("pointerdown", startBackgroundMusic);
+      window.removeEventListener("keydown", startBackgroundMusic);
+    }).catch(() => {});
+  }
+  window.addEventListener("pointerdown", startBackgroundMusic);
+  window.addEventListener("keydown", startBackgroundMusic);
+  startBackgroundMusic();
   bestEl.textContent = String(best).padStart(4, "0");
   function resize() {
     // Mantém o canvas nítido em telas de diferentes tamanhos e densidades.
@@ -106,7 +123,7 @@
       audio ||= new (window.AudioContext || window.webkitAudioContext)();
       masterGain ||= audio.createGain();
       masterGain.connect(audio.destination);
-      masterGain.gain.value = 0.65;
+      masterGain.gain.value = AUDIO_VOLUME.soundEffects;
       if (audio.state === "suspended") audio.resume();
       const now = audio.currentTime,
         osc = audio.createOscillator(),

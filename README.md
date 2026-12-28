@@ -4,6 +4,8 @@ Jogo de nave em HTML, CSS e JavaScript. Abra `index.html` em um navegador para j
 
 ## Como jogar
 
+A música de fundo toca em loop. Os níveis de volume podem ser ajustados no início de `game.js`, no objeto `AUDIO_VOLUME` (`backgroundMusic` e `soundEffects`, de 0 a 1). Alguns navegadores só permitem iniciar o áudio depois do primeiro clique, toque ou tecla.
+
 - **Mover:** setas do teclado ou `W`, `A`, `S`, `D`.
 - **Atirar:** segure `Espaço` ou o botão esquerdo do mouse. Há um intervalo de 500 ms entre disparos.
 - **Escudo:** colete o bônus azul para bloquear tiros inimigos por 7 segundos.
