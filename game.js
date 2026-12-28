@@ -192,6 +192,7 @@
     paused = false;
     endReason = "lives";
     overlay.classList.add("hidden");
+    overlay.classList.remove("map-open");
     mainMenu.classList.add("hidden");
     stageMap.classList.add("hidden");
     document.querySelector("#stats").classList.remove("hidden");
@@ -210,6 +211,7 @@
     mainMenu.classList.add("hidden");
     roomMenu.classList.add("hidden");
     stageMap.classList.remove("hidden");
+    overlay.classList.add("map-open");
     overlay.classList.remove("hidden");
     if (!preserveSummary) {
       document.querySelector("#eyebrow").textContent = "Selecione uma fase";
@@ -218,26 +220,42 @@
         `Ondas alcançadas: ${savedWave}. Escolha uma para começar.`;
     }
     waveMap.replaceChildren();
-    const total = Math.max(12, savedWave + 4);
-    for (let number = 1; number <= total; number++) {
-      const node = document.createElement("button");
-      const unlocked = number <= savedWave;
-      node.className = `wave-node${unlocked ? " unlocked" : " locked"}${number === savedWave ? " selected" : ""}`;
-      node.textContent = String(number);
-      node.setAttribute("aria-label", `Onda ${number}${unlocked ? " disponível" : " bloqueada"}`);
-      node.disabled = !unlocked;
-      if (unlocked) node.addEventListener("click", () => begin(number));
-      waveMap.append(node);
-      if (number < total) {
-        const trace = document.createElement("span");
-        trace.className = `wave-trace${number < savedWave ? " unlocked" : ""}`;
-        trace.setAttribute("aria-hidden", "true");
-        waveMap.append(trace);
+    const nodesPerRow = 7;
+    const waveCount = Math.max(nodesPerRow * 2, savedWave + 4);
+    const total = Math.ceil(waveCount / nodesPerRow) * nodesPerRow;
+    const rows = total / nodesPerRow;
+    for (let rowIndex = 0; rowIndex < rows; rowIndex++) {
+      const row = document.createElement("div");
+      row.className = `wave-row${rowIndex % 2 ? " reverse" : ""}`;
+      const firstWave = rowIndex * nodesPerRow + 1;
+      const lastWave = firstWave + nodesPerRow - 1;
+      for (let number = firstWave; number <= lastWave; number++) {
+        const node = document.createElement("button");
+        const unlocked = number <= savedWave;
+        node.className = `wave-node${unlocked ? " unlocked" : " locked"}${number === savedWave ? " selected" : ""}`;
+        node.textContent = String(number);
+        node.setAttribute("aria-label", `Onda ${number}${unlocked ? " disponível" : " bloqueada"}`);
+        node.disabled = !unlocked;
+        if (unlocked) node.addEventListener("click", () => begin(number));
+        row.append(node);
+        if (number < lastWave) {
+          const trace = document.createElement("span");
+          trace.className = `wave-trace${number < savedWave ? " unlocked" : ""}`;
+          trace.setAttribute("aria-hidden", "true");
+          row.append(trace);
+        }
+      }
+      waveMap.append(row);
+      if (rowIndex < rows - 1) {
+        const turn = document.createElement("span");
+        turn.className = `wave-turn ${rowIndex % 2 ? "left" : "right"}${lastWave <= savedWave ? " unlocked" : ""}`;
+        turn.setAttribute("aria-hidden", "true");
+        waveMap.append(turn);
       }
     }
     waveMap.querySelector(".selected")?.scrollIntoView({
       block: "nearest",
-      inline: "center",
+      inline: "nearest",
     });
   }
   function announceWave(number) {
@@ -489,6 +507,7 @@
   });
   document.querySelector("#backToModes").addEventListener("click", () => {
     stageMap.classList.add("hidden");
+    overlay.classList.remove("map-open");
     mainMenu.classList.remove("hidden");
     startButton.textContent = "Singleplayer";
     document.querySelector("#eyebrow").textContent = "Missão pronta";
