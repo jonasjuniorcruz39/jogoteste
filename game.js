@@ -5,6 +5,8 @@
   const overlay = document.querySelector("#overlay"),
     startButton = document.querySelector("#start");
   const mainMenu = document.querySelector("#mainMenu"),
+    stageMap = document.querySelector("#stageMap"),
+    waveMap = document.querySelector("#waveMap"),
     roomMenu = document.querySelector("#roomMenu"),
     pauseMenu = document.querySelector("#pauseMenu"),
     pauseButton = document.querySelector("#pause");
@@ -190,6 +192,8 @@
     paused = false;
     endReason = "lives";
     overlay.classList.add("hidden");
+    mainMenu.classList.add("hidden");
+    stageMap.classList.add("hidden");
     document.querySelector("#stats").classList.remove("hidden");
     document.querySelector("#controlGuide").classList.remove("hidden");
     document.querySelector("#mobileControls").classList.remove("hidden");
@@ -197,10 +201,39 @@
     pauseButton.classList.toggle("visible", !multiplayer);
     document.querySelector("#exitGame").hidden = multiplayer;
     document.querySelector("#leaveRoom").hidden = !multiplayer;
-    document.querySelector("#continueWave").hidden = true;
     pauseButton.textContent = "Pausar";
     last = performance.now();
     requestAnimationFrame(loop);
+  }
+  // Monta o caminho de ondas. Só ondas já alcançadas podem ser escolhidas.
+  function showWaveMap(preserveSummary = false) {
+    mainMenu.classList.add("hidden");
+    roomMenu.classList.add("hidden");
+    stageMap.classList.remove("hidden");
+    overlay.classList.remove("hidden");
+    if (!preserveSummary) {
+      document.querySelector("#eyebrow").textContent = "Selecione uma fase";
+      document.querySelector("#title").textContent = "Mapa de ondas";
+      document.querySelector("#message").textContent =
+        `Ondas alcançadas: ${savedWave}. Escolha uma para começar.`;
+    }
+    waveMap.replaceChildren();
+    const total = Math.max(12, savedWave + 4);
+    for (let number = 1; number <= total; number++) {
+      const node = document.createElement("button");
+      const unlocked = number <= savedWave;
+      node.className = `wave-node${unlocked ? " unlocked" : " locked"}${number === savedWave ? " selected" : ""}`;
+      node.textContent = String(number);
+      node.setAttribute("aria-label", `Onda ${number}${unlocked ? " disponível" : " bloqueada"}`);
+      node.disabled = !unlocked;
+      if (unlocked) node.addEventListener("click", () => begin(number));
+      waveMap.append(node);
+      if (number < total) {
+        const trace = document.createElement("span");
+        trace.className = `wave-trace${number < savedWave ? " unlocked" : ""}`;
+        waveMap.append(trace);
+      }
+    }
   }
   function announceWave(number) {
     shownWave = number;
@@ -447,19 +480,16 @@
     roomConnection = null;
     multiplayer = false;
     isRoomHost = false;
-    begin();
+    showWaveMap();
   });
-  document.querySelector("#continueWave").addEventListener("click", () => {
-    const waveToContinue = Math.max(
-      1,
-      Number(localStorage.getItem("orbita-onda-salva")) || savedWave || 1,
-    );
-    peer?.destroy();
-    peer = null;
-    roomConnection = null;
-    multiplayer = false;
-    isRoomHost = false;
-    begin(waveToContinue);
+  document.querySelector("#backToModes").addEventListener("click", () => {
+    stageMap.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+    startButton.textContent = "Singleplayer";
+    document.querySelector("#eyebrow").textContent = "Missão pronta";
+    document.querySelector("#title").textContent = "Escolha seu modo de jogo";
+    document.querySelector("#message").textContent =
+      "Pilote sua nave, derrote a esquadrilha inimiga e sobreviva pelo maior tempo possível.";
   });
   document.querySelector("#resume").addEventListener("click", togglePause);
   document.querySelector("#pause").addEventListener("click", togglePause);
@@ -516,11 +546,10 @@
       reason === "breach"
         ? `A defesa da borda caiu. Pontos: ${Math.floor(score)} · abates: ${kills} · onda: ${wave} · tempo: ${elapsed.toFixed(1)} s.`
         : `Pontos: ${Math.floor(score)} · abates: ${kills} · onda: ${wave} · tempo: ${elapsed.toFixed(1)} s.`;
-    startButton.textContent = "Começar do início";
-    document.querySelector("#continueWave").hidden =
-      multiplayer || savedWave <= 1;
-    document.querySelector("#continueWave").textContent =
-      `Continuar da onda ${savedWave}`;
+    if (!multiplayer) {
+      mainMenu.classList.add("hidden");
+      showWaveMap(true);
+    }
     overlay.classList.remove("hidden");
     draw();
   }
@@ -1265,10 +1294,6 @@
       e.preventDefault();
     if (e.key === "Escape" && !multiplayer && (running || paused)) {
       togglePause();
-      return;
-    }
-    if (e.key === " " && !running && !paused && (!multiplayer || isRoomHost)) {
-      begin();
       return;
     }
     keys.add(e.key);

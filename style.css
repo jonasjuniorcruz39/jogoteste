@@ -110,6 +110,13 @@
       .menu-section { display: grid; gap: 10px; justify-items: center; margin-top: 12px; }
       .menu-section.hidden { display: none; }
       [hidden] { display: none !important; }
+      .wave-map { display: flex; flex-direction: column; align-items: center; width: min(100%, 300px); max-height: 245px; overflow-y: auto; padding: 6px 12px; }
+      .wave-node { width: 58px; height: 58px; padding: 0; border: 2px solid #77798f; border-radius: 9px; background: #303246; color: #8f92a9; box-shadow: none; font-size: 1rem; }
+      .wave-node:disabled { cursor: not-allowed; opacity: .48; }
+      .wave-node.unlocked { border-color: #ff718d; background: #712c41; color: #fff; box-shadow: 0 0 18px #ff587866; }
+      .wave-node.selected { outline: 3px solid #fff; outline-offset: 2px; }
+      .wave-trace { width: 4px; height: 17px; border-radius: 3px; background: #74778b; }
+      .wave-trace.unlocked { background: #ff718d; box-shadow: 0 0 8px #ff5878; }
       .secondary-button { background: #343650; color: #f0f1ff; box-shadow: none; }
       #pause { display: none; position: absolute; z-index: 2; top: 12px; left: 50%; transform: translateX(-50%); padding: 8px 13px; font-size: .8rem; }
       #pause.visible { display: block; }
