@@ -231,9 +231,14 @@
       if (number < total) {
         const trace = document.createElement("span");
         trace.className = `wave-trace${number < savedWave ? " unlocked" : ""}`;
+        trace.setAttribute("aria-hidden", "true");
         waveMap.append(trace);
       }
     }
+    waveMap.querySelector(".selected")?.scrollIntoView({
+      block: "nearest",
+      inline: "center",
+    });
   }
   function announceWave(number) {
     shownWave = number;
