@@ -6,6 +6,10 @@
   };
   // Alcance máximo de cada disparo inimigo, em pixels.
   const ENEMY_SHOT_RANGE = 440;
+  // Segurar Shift gasta turbo; soltar recarrega aos poucos.
+  const TURBO_DRAIN_PER_SECOND = 0.42;
+  const TURBO_RECHARGE_PER_SECOND = 0.18;
+  const TURBO_SPEED_MULTIPLIER = 1.8;
   // Elementos da página usados pelo jogo e o contexto 2D do canvas.
   const canvas = document.querySelector("#game"),
     ctx = canvas.getContext("2d");
@@ -44,9 +48,10 @@
     powerupSpawn = 12,
     shieldTime = 0,
     tripleShotTime = 0,
-    dashTime = 0,
-    dashCooldown = 0,
-    pulseCooldown = 0,
+    turboFuel1 = 1,
+    turboFuel2 = 1,
+    turboActive1 = false,
+    turboActive2 = false,
     wave = 1,
     bossWave = 0,
     savedWave = Math.max(
@@ -169,9 +174,10 @@
     powerupSpawn = 12;
     shieldTime = 0;
     tripleShotTime = 0;
-    dashTime = 0;
-    dashCooldown = 0;
-    pulseCooldown = 0;
+    turboFuel1 = 1;
+    turboFuel2 = 1;
+    turboActive1 = false;
+    turboActive2 = false;
     wave = 1;
     bossWave = 0;
     kills = 0;
@@ -336,9 +342,10 @@
       boss,
       endReason,
       shieldTime,
-      dashTime,
-      dashCooldown,
-      pulseCooldown,
+      turboFuel1,
+      turboFuel2,
+      turboActive1,
+      turboActive2,
       tripleShotTime,
       ship,
       ship2,
@@ -371,9 +378,10 @@
     waveBannerTime = state.waveBannerTime || 0;
     boss = state.boss || null;
     shieldTime = state.shieldTime;
-    dashTime = state.dashTime || 0;
-    dashCooldown = state.dashCooldown || 0;
-    pulseCooldown = state.pulseCooldown || 0;
+    turboFuel1 = state.turboFuel1 ?? 1;
+    turboFuel2 = state.turboFuel2 ?? 1;
+    turboActive1 = state.turboActive1 || false;
+    turboActive2 = state.turboActive2 || false;
     tripleShotTime = state.tripleShotTime;
     Object.assign(ship, state.ship);
     if (state.ship2) Object.assign(ship2, state.ship2);
@@ -679,25 +687,17 @@
         boss.fireTimer = 2.2;
       }
     }
-    dashTime = Math.max(0, dashTime - dt);
-    dashCooldown = Math.max(0, dashCooldown - dt);
-    pulseCooldown = Math.max(0, pulseCooldown - dt);
-    if (lives > 0 && keys.has("Shift") && dashCooldown <= 0) {
-      dashTime = 1.2;
-      dashCooldown = 8;
-    }
-    if (
-      multiplayer &&
-      lives2 > 0 &&
-      remoteKeys.includes("e") &&
-      pulseCooldown <= 0
-    ) {
-      enemyBullets = enemyBullets.filter(
-        (b) => Math.hypot(b.x - ship2.x, b.y - ship2.y) > 190,
-      );
-      burst(ship2.x, ship2.y, "#65d9ff", 22);
-      pulseCooldown = 10;
-    }
+    // Cada piloto gasta o próprio turbo enquanto segura Shift e recarrega ao soltar.
+    const p1ShiftHeld = keys.has("Shift");
+    const p2ShiftHeld = multiplayer && remoteKeys.includes("Shift");
+    turboActive1 = lives > 0 && p1ShiftHeld && turboFuel1 > 0;
+    turboActive2 = multiplayer && lives2 > 0 && p2ShiftHeld && turboFuel2 > 0;
+    turboFuel1 = p1ShiftHeld
+      ? Math.max(0, turboFuel1 - dt * TURBO_DRAIN_PER_SECOND)
+      : Math.min(1, turboFuel1 + dt * TURBO_RECHARGE_PER_SECOND);
+    turboFuel2 = p2ShiftHeld
+      ? Math.max(0, turboFuel2 - dt * TURBO_DRAIN_PER_SECOND)
+      : Math.min(1, turboFuel2 + dt * TURBO_RECHARGE_PER_SECOND);
     killsEl.textContent = String(kills);
     waveInfo.textContent = `Onda ${wave}${boss ? " · CHEFE" : ""} · ${kills} abates`;
     scoreEl.textContent = String(Math.floor(score)).padStart(4, "0");
@@ -746,20 +746,48 @@
         25,
         Math.min(
           w - 25,
-          ship.x + dir * ship.speed * dt * (dashTime > 0 ? 1.8 : 1),
+          ship.x +
+            dir *
+              ship.speed *
+              dt *
+              (turboActive1 ? TURBO_SPEED_MULTIPLIER : 1),
         ),
       );
-      ship.y = Math.max(55, Math.min(h - 35, ship.y + p1y * ship.speed * dt));
+      ship.y = Math.max(
+        55,
+        Math.min(
+          h - 35,
+          ship.y +
+            p1y *
+              ship.speed *
+              dt *
+              (turboActive1 ? TURBO_SPEED_MULTIPLIER : 1),
+        ),
+      );
       ship.tilt += (dir * 0.35 - ship.tilt) * Math.min(1, dt * 9);
     }
     if (multiplayer && lives2 > 0) {
       ship2.x = Math.max(
         25,
-        Math.min(w - 25, ship2.x + p2x * ship2.speed * dt),
+        Math.min(
+          w - 25,
+          ship2.x +
+            p2x *
+              ship2.speed *
+              dt *
+              (turboActive2 ? TURBO_SPEED_MULTIPLIER : 1),
+        ),
       );
       ship2.y = Math.max(
         55,
-        Math.min(h - 35, ship2.y + p2y * ship2.speed * dt),
+        Math.min(
+          h - 35,
+          ship2.y +
+            p2y *
+              ship2.speed *
+              dt *
+              (turboActive2 ? TURBO_SPEED_MULTIPLIER : 1),
+        ),
       );
       ship2.tilt += (p2x * 0.35 - ship2.tilt) * Math.min(1, dt * 9);
     }
@@ -937,12 +965,13 @@
       b.traveled = (b.traveled || 0) + Math.hypot(b.vx, b.vy) * dt;
       const hitP1 =
         lives > 0 &&
-        dashTime <= 0 &&
+        !turboActive1 &&
         Math.hypot(b.x - ship.x, b.y - ship.y) <
           (shieldTime > 0 ? 34 : ship.r + b.r);
       const hitP2 =
         multiplayer &&
         lives2 > 0 &&
+        !turboActive2 &&
         Math.hypot(b.x - ship2.x, b.y - ship2.y) <
           (shieldTime > 0 ? 34 : ship2.r + b.r);
       if (!b.gone && (hitP1 || hitP2)) {
@@ -1223,11 +1252,71 @@
     ctx.globalAlpha = 1;
     drawLives();
     drawBorderLives();
-    if (lives > 0) drawShip(ship, "#aaa4ff", "#8c82ff");
-    if (multiplayer && lives2 > 0) drawShip(ship2, "#65d9ff", "#51b9ff");
+    if (lives > 0) {
+      if (turboActive1) drawTurboTrail(ship, "#8c82ff");
+      drawShip(ship, "#aaa4ff", "#8c82ff");
+    }
+    if (multiplayer && lives2 > 0) {
+      if (turboActive2) drawTurboTrail(ship2, "#51b9ff");
+      drawShip(ship2, "#65d9ff", "#51b9ff");
+    }
     if (shieldTime > 0) {
       if (lives > 0) drawShield(ship);
       if (multiplayer && lives2 > 0) drawShield(ship2);
+    }
+    if (lives > 0) drawTurboBar(ship, turboFuel1, "#8c82ff");
+    if (multiplayer && lives2 > 0)
+      drawTurboBar(ship2, turboFuel2, "#51b9ff");
+    ctx.restore();
+  }
+  // Chama animada desenhada atrás da nave enquanto o Shift está pressionado.
+  function drawTurboTrail(nave, cor) {
+    const flicker = Math.sin(performance.now() / 34 + nave.x) * 4;
+    ctx.save();
+    ctx.translate(nave.x, nave.y);
+    ctx.rotate(nave.tilt);
+    ctx.globalAlpha = 0.82;
+    ctx.shadowColor = cor;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = cor;
+    ctx.beginPath();
+    ctx.moveTo(-8, 12);
+    ctx.lineTo(0, 39 + flicker);
+    ctx.lineTo(8, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = "#e2fcff";
+    ctx.beginPath();
+    ctx.moveTo(-3, 13);
+    ctx.lineTo(0, 27 + flicker * 0.55);
+    ctx.lineTo(3, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  // Barra pequena logo abaixo de cada nave mostra a carga restante do turbo.
+  function drawTurboBar(nave, carga, cor) {
+    const largura = 46,
+      altura = 5,
+      x = nave.x - largura / 2,
+      y = Math.min(nave.y + 31, h - altura - 2);
+    ctx.save();
+    ctx.fillStyle = "#080a18d9";
+    ctx.beginPath();
+    ctx.roundRect(x - 2, y - 2, largura + 4, altura + 4, 4);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff30";
+    ctx.beginPath();
+    ctx.roundRect(x, y, largura, altura, 3);
+    ctx.fill();
+    if (carga > 0) {
+      ctx.fillStyle = cor;
+      ctx.shadowColor = cor;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.roundRect(x, y, largura * carga, altura, 3);
+      ctx.fill();
     }
     ctx.restore();
   }
