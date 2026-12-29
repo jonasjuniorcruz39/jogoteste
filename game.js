@@ -124,6 +124,9 @@
   window.addEventListener("resize", resize);
   resize();
   const rand = (a, b) => a + Math.random() * (b - a);
+  // Shift muda w/a/s/d para maiúsculas; normalizar evita tecla presa ao soltá-lo.
+  const normalizeKey = (key) =>
+    key.length === 1 ? key.toLowerCase() : key;
   function sound(type) {
     // Cria efeitos simples com Web Audio, sem precisar de arquivos externos.
     try {
@@ -757,7 +760,11 @@
         55,
         Math.min(
           h - 35,
-          ship.y + p1y * ship.speed * dt,
+          ship.y +
+            p1y *
+              ship.speed *
+              dt *
+              (turboActive1 ? TURBO_SPEED_MULTIPLIER : 1),
         ),
       );
       ship.tilt += (dir * 0.35 - ship.tilt) * Math.min(1, dt * 9);
@@ -778,7 +785,11 @@
         55,
         Math.min(
           h - 35,
-          ship2.y + p2y * ship2.speed * dt,
+          ship2.y +
+            p2y *
+              ship2.speed *
+              dt *
+              (turboActive2 ? TURBO_SPEED_MULTIPLIER : 1),
         ),
       );
       ship2.tilt += (p2x * 0.35 - ship2.tilt) * Math.min(1, dt * 9);
@@ -1413,6 +1424,7 @@
     if (running) requestAnimationFrame(loop);
   }
   window.addEventListener("keydown", (e) => {
+    const key = normalizeKey(e.key);
     // Teclado: setas ou WASD para mover e Espaço para atirar/iniciar.
     if (
       [
@@ -1422,25 +1434,21 @@
         "ArrowDown",
         " ",
         "a",
-        "A",
         "d",
-        "D",
         "w",
-        "W",
         "s",
-        "S",
-      ].includes(e.key)
+      ].includes(key)
     )
       e.preventDefault();
-    if (e.key === "Escape" && !multiplayer && (running || paused)) {
+    if (key === "Escape" && !multiplayer && (running || paused)) {
       togglePause();
       return;
     }
-    keys.add(e.key);
+    keys.add(key);
     sendRoomInput();
   });
   window.addEventListener("keyup", (e) => {
-    keys.delete(e.key);
+    keys.delete(normalizeKey(e.key));
     sendRoomInput();
   });
   window.addEventListener("blur", () => {
