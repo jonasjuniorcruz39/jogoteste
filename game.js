@@ -757,11 +757,7 @@
         55,
         Math.min(
           h - 35,
-          ship.y +
-            p1y *
-              ship.speed *
-              dt *
-              (turboActive1 ? TURBO_SPEED_MULTIPLIER : 1),
+          ship.y + p1y * ship.speed * dt,
         ),
       );
       ship.tilt += (dir * 0.35 - ship.tilt) * Math.min(1, dt * 9);
@@ -782,11 +778,7 @@
         55,
         Math.min(
           h - 35,
-          ship2.y +
-            p2y *
-              ship2.speed *
-              dt *
-              (turboActive2 ? TURBO_SPEED_MULTIPLIER : 1),
+          ship2.y + p2y * ship2.speed * dt,
         ),
       );
       ship2.tilt += (p2x * 0.35 - ship2.tilt) * Math.min(1, dt * 9);
