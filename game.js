@@ -132,6 +132,10 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   // Shift muda w/a/s/d para maiúsculas; normalizar evita tecla presa ao soltá-lo.
   const normalizeKey = (key) => (key.length === 1 ? key.toLowerCase() : key);
+  // Campos de texto precisam receber as teclas sem que o jogo as capture.
+  const isTextEntryTarget = (target) =>
+    target instanceof HTMLElement &&
+    (target.matches("input, textarea, select") || target.isContentEditable);
   function sound(type) {
     // Cria efeitos simples com Web Audio, sem precisar de arquivos externos.
     try {
@@ -1472,6 +1476,7 @@
     if (running) requestAnimationFrame(loop);
   }
   window.addEventListener("keydown", (e) => {
+    if (isTextEntryTarget(e.target)) return;
     const key = normalizeKey(e.key);
     // Teclado: setas ou WASD para mover e Espaço para atirar/iniciar.
     if (
