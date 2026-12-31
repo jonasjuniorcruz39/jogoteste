@@ -30,6 +30,7 @@
     roomCodeInput = document.querySelector("#roomCode");
   const waveBanner = document.querySelector("#waveBanner");
   const backgroundMusic = document.querySelector("#backgroundMusic");
+  const onlineEndMenu = document.querySelector("#onlineEndMenu");
   let w = 960,
     h = 540,
     dpr = 1,
@@ -52,6 +53,8 @@
     turboFuel2 = 1,
     turboActive1 = false,
     turboActive2 = false,
+    shiftKeyHeld = false,
+    rightMouseTurboHeld = false,
     wave = 1,
     bossWave = 0,
     savedWave = Math.max(
@@ -95,10 +98,13 @@
   // Tenta tocar ao abrir. Se o navegador bloquear autoplay, inicia no primeiro toque/clique/tecla.
   backgroundMusic.volume = AUDIO_VOLUME.backgroundMusic;
   function startBackgroundMusic() {
-    backgroundMusic.play().then(() => {
-      window.removeEventListener("pointerdown", startBackgroundMusic);
-      window.removeEventListener("keydown", startBackgroundMusic);
-    }).catch(() => {});
+    backgroundMusic
+      .play()
+      .then(() => {
+        window.removeEventListener("pointerdown", startBackgroundMusic);
+        window.removeEventListener("keydown", startBackgroundMusic);
+      })
+      .catch(() => {});
   }
   window.addEventListener("pointerdown", startBackgroundMusic);
   window.addEventListener("keydown", startBackgroundMusic);
@@ -125,8 +131,7 @@
   resize();
   const rand = (a, b) => a + Math.random() * (b - a);
   // Shift muda w/a/s/d para maiúsculas; normalizar evita tecla presa ao soltá-lo.
-  const normalizeKey = (key) =>
-    key.length === 1 ? key.toLowerCase() : key;
+  const normalizeKey = (key) => (key.length === 1 ? key.toLowerCase() : key);
   function sound(type) {
     // Cria efeitos simples com Web Audio, sem precisar de arquivos externos.
     try {
@@ -221,6 +226,7 @@
     endReason = "lives";
     overlay.classList.add("hidden");
     overlay.classList.remove("map-open");
+    onlineEndMenu.classList.add("hidden");
     mainMenu.classList.add("hidden");
     stageMap.classList.add("hidden");
     document.querySelector("#stats").classList.remove("hidden");
@@ -262,7 +268,10 @@
         const unlocked = number <= savedWave;
         node.className = `wave-node${unlocked ? " unlocked" : " locked"}${number === savedWave ? " selected" : ""}`;
         node.textContent = String(number);
-        node.setAttribute("aria-label", `Onda ${number}${unlocked ? " disponível" : " bloqueada"}`);
+        node.setAttribute(
+          "aria-label",
+          `Onda ${number}${unlocked ? " disponível" : " bloqueada"}`,
+        );
         node.disabled = !unlocked;
         if (unlocked) node.addEventListener("click", () => begin(number));
         row.append(node);
@@ -290,7 +299,8 @@
     shownWave = number;
     // O aviso é opcional para tolerar HTML antigo ainda guardado no cache.
     if (!waveBanner) return;
-    waveBanner.textContent = number % 3 === 0 ? `ONDA ${number} · CHEFE` : `ONDA ${number}`;
+    waveBanner.textContent =
+      number % 3 === 0 ? `ONDA ${number} · CHEFE` : `ONDA ${number}`;
     waveBanner.classList.remove("show");
     void waveBanner.offsetWidth;
     waveBanner.classList.add("show");
@@ -416,6 +426,53 @@
       roomConnection.send({ type: "input", keys: [...keys] });
     }
   }
+  function syncTurboInput() {
+    if (shiftKeyHeld || rightMouseTurboHeld) keys.add("Shift");
+    else keys.delete("Shift");
+    sendRoomInput();
+  }
+  // Encerra o Peer e o canal antes de abrir outro lobby/sala nesta página.
+  function closeOnlineRoom() {
+    const oldConnection = roomConnection;
+    const oldPeer = peer;
+    roomConnection = null;
+    peer = null;
+    multiplayer = false;
+    isRoomHost = false;
+    remoteKeys = [];
+    keys.clear();
+    shiftKeyHeld = false;
+    rightMouseTurboHeld = false;
+    oldConnection?.close();
+    oldPeer?.destroy();
+  }
+  function showRoomLobby(status = "") {
+    running = false;
+    ended = false;
+    paused = false;
+    closeOnlineRoom();
+    connectionStatus.textContent = "";
+    roomStatus.textContent = status;
+    roomCodeInput.value = "";
+    mainMenu.classList.add("hidden");
+    stageMap.classList.add("hidden");
+    roomMenu.classList.remove("hidden");
+    pauseMenu.classList.add("hidden");
+    onlineEndMenu.classList.add("hidden");
+    overlay.classList.remove("map-open");
+    overlay.classList.remove("hidden");
+    pauseButton.classList.remove("visible");
+    document.querySelector("#leaveRoom").hidden = true;
+    document.querySelector("#stats").classList.add("hidden");
+    document.querySelector("#controlGuide").classList.add("hidden");
+    document.querySelector("#mobileControls").classList.add("hidden");
+    waveInfo.hidden = true;
+    document.querySelector("#eyebrow").textContent = "Cooperativo online";
+    document.querySelector("#title").textContent = "Crie ou entre em uma sala";
+    document.querySelector("#message").textContent =
+      "Crie uma sala nova ou digite o código de outra sala.";
+    draw();
+  }
   // Liga o canal de dados WebRTC. PeerJS usa seu serviço para apresentar
   // os navegadores; depois disso, as mensagens do jogo vão diretamente entre eles.
   function setRoomConnection(connection, hostSide) {
@@ -431,24 +488,16 @@
       if (hostSide) begin();
     });
     connection.on("data", (message) => {
+      if (roomConnection !== connection) return;
       if (hostSide && message?.type === "input")
         remoteKeys = message.keys || [];
+      if (hostSide && message?.type === "rematch" && ended) begin();
       if (!hostSide && message?.type === "state") receiveRoomState(message);
     });
     connection.on("close", () => {
-      roomStatus.textContent = "A conexão caiu. A sala foi encerrada.";
-      remoteKeys = [];
+      if (roomConnection !== connection) return;
       connectionStatus.textContent = "Conexão encerrada";
-      if (!hostSide) {
-        running = false;
-        overlay.classList.remove("hidden");
-        mainMenu.classList.remove("hidden");
-        roomMenu.classList.add("hidden");
-        pauseMenu.classList.add("hidden");
-        document.querySelector("#leaveRoom").hidden = true;
-        pauseButton.classList.remove("visible");
-        multiplayer = false;
-      }
+      showRoomLobby("A conexão caiu. Crie outra sala ou entre em uma sala diferente.");
     });
   }
   // Criar sala: o código vira o identificador PeerJS do anfitrião.
@@ -515,24 +564,22 @@
     roomMenu.classList.remove("hidden");
   });
   document.querySelector("#backMenu").addEventListener("click", () => {
-    peer?.destroy();
-    peer = null;
-    roomConnection = null;
-    multiplayer = false;
-    isRoomHost = false;
+    running = false;
+    ended = false;
+    closeOnlineRoom();
     roomStatus.textContent = "";
     document.querySelector("#leaveRoom").hidden = true;
     roomMenu.classList.add("hidden");
     mainMenu.classList.remove("hidden");
+    document.querySelector("#eyebrow").textContent = "Missão pronta";
+    document.querySelector("#title").textContent = "Escolha seu modo de jogo";
+    document.querySelector("#message").textContent =
+      "Pilote sua nave, derrote a esquadrilha inimiga e sobreviva pelo maior tempo possível.";
     document.querySelector("#controlGuide").classList.add("hidden");
     document.querySelector("#mobileControls").classList.add("hidden");
   });
   startButton.addEventListener("click", () => {
-    peer?.destroy();
-    peer = null;
-    roomConnection = null;
-    multiplayer = false;
-    isRoomHost = false;
+    closeOnlineRoom();
     showWaveMap();
   });
   document.querySelector("#backToModes").addEventListener("click", () => {
@@ -553,6 +600,11 @@
     mainMenu.classList.remove("hidden");
     begin();
   });
+  document.querySelector("#rematch").addEventListener("click", () => {
+    if (!multiplayer || !roomConnection?.open || !ended) return;
+    if (isRoomHost) begin();
+    else roomConnection.send({ type: "rematch" });
+  });
   document.querySelector("#exitGame").addEventListener("click", () => {
     running = false;
     paused = false;
@@ -561,6 +613,7 @@
     pauseButton.classList.remove("visible");
     document.querySelector("#exitGame").hidden = true;
     pauseMenu.classList.add("hidden");
+    onlineEndMenu.classList.add("hidden");
     roomMenu.classList.add("hidden");
     mainMenu.classList.remove("hidden");
     startButton.textContent = "Singleplayer";
@@ -603,6 +656,9 @@
     if (!multiplayer) {
       mainMenu.classList.add("hidden");
       showWaveMap(true);
+      onlineEndMenu.classList.add("hidden");
+    } else {
+      onlineEndMenu.classList.remove("hidden");
     }
     overlay.classList.remove("hidden");
     draw();
@@ -671,8 +727,7 @@
         // O chefe só mira em pilotos que estão à frente dele na tela.
         const targets = [];
         if (lives > 0 && ship.y > boss.y) targets.push(ship);
-        if (multiplayer && lives2 > 0 && ship2.y > boss.y)
-          targets.push(ship2);
+        if (multiplayer && lives2 > 0 && ship2.y > boss.y) targets.push(ship2);
         for (const target of targets) {
           const dx = target.x - boss.x,
             dy = target.y - boss.y,
@@ -750,10 +805,7 @@
         Math.min(
           w - 25,
           ship.x +
-            dir *
-              ship.speed *
-              dt *
-              (turboActive1 ? TURBO_SPEED_MULTIPLIER : 1),
+            dir * ship.speed * dt * (turboActive1 ? TURBO_SPEED_MULTIPLIER : 1),
         ),
       );
       ship.y = Math.max(
@@ -761,10 +813,7 @@
         Math.min(
           h - 35,
           ship.y +
-            p1y *
-              ship.speed *
-              dt *
-              (turboActive1 ? TURBO_SPEED_MULTIPLIER : 1),
+            p1y * ship.speed * dt * (turboActive1 ? TURBO_SPEED_MULTIPLIER : 1),
         ),
       );
       ship.tilt += (dir * 0.35 - ship.tilt) * Math.min(1, dt * 9);
@@ -1268,8 +1317,7 @@
       if (multiplayer && lives2 > 0) drawShield(ship2);
     }
     if (lives > 0) drawTurboBar(ship, turboFuel1, "#8c82ff");
-    if (multiplayer && lives2 > 0)
-      drawTurboBar(ship2, turboFuel2, "#51b9ff");
+    if (multiplayer && lives2 > 0) drawTurboBar(ship2, turboFuel2, "#51b9ff");
     ctx.restore();
   }
   // Chama animada desenhada atrás da nave enquanto o Shift está pressionado.
@@ -1444,15 +1492,28 @@
       togglePause();
       return;
     }
-    keys.add(key);
-    sendRoomInput();
+    if (key === "Shift") {
+      shiftKeyHeld = true;
+      syncTurboInput();
+    } else {
+      keys.add(key);
+      sendRoomInput();
+    }
   });
   window.addEventListener("keyup", (e) => {
-    keys.delete(normalizeKey(e.key));
-    sendRoomInput();
+    const key = normalizeKey(e.key);
+    if (key === "Shift") {
+      shiftKeyHeld = false;
+      syncTurboInput();
+    } else {
+      keys.delete(key);
+      sendRoomInput();
+    }
   });
   window.addEventListener("blur", () => {
     keys.clear();
+    shiftKeyHeld = false;
+    rightMouseTurboHeld = false;
     sendRoomInput();
   });
   canvas.addEventListener("pointerdown", (e) => {
@@ -1460,6 +1521,12 @@
     if (e.pointerType === "mouse" && e.button === 0) {
       keys.add(" ");
       sendRoomInput();
+    }
+    if (e.pointerType === "mouse" && e.button === 2) {
+      e.preventDefault();
+      rightMouseTurboHeld = true;
+      canvas.setPointerCapture(e.pointerId);
+      syncTurboInput();
     }
     if (e.pointerType === "touch") {
       const r = canvas.getBoundingClientRect();
@@ -1484,11 +1551,18 @@
       keys.delete(" ");
       sendRoomInput();
     }
+    if (e.pointerType === "mouse" && e.button === 2) {
+      rightMouseTurboHeld = false;
+      syncTurboInput();
+    }
   });
   canvas.addEventListener("pointercancel", () => {
     pointer = null;
     keys.delete(" ");
+    rightMouseTurboHeld = false;
+    syncTurboInput();
   });
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   document.querySelectorAll("[data-dir]").forEach((b) => {
     // Botões de toque para mover para os lados.
     const key = b.dataset.dir === "-1" ? "ArrowLeft" : "ArrowRight";
@@ -1533,27 +1607,8 @@
     }),
   );
   document.querySelector("#leaveRoom").addEventListener("click", () => {
-    roomConnection?.close();
-    peer?.destroy();
-    roomConnection = null;
-    peer = null;
-    multiplayer = false;
-    isRoomHost = false;
-    remoteKeys = [];
-    running = false;
-    ended = false;
     connectionStatus.textContent = "";
-    roomMenu.classList.add("hidden");
-    pauseMenu.classList.add("hidden");
-    mainMenu.classList.remove("hidden");
-    document.querySelector("#leaveRoom").hidden = true;
-    document.querySelector("#stats").classList.add("hidden");
-    document.querySelector("#controlGuide").classList.add("hidden");
-    document.querySelector("#mobileControls").classList.add("hidden");
-    waveInfo.hidden = true;
-    overlay.classList.remove("hidden");
-    pauseButton.classList.remove("visible");
-    draw();
+    showRoomLobby("Você saiu da sala. Crie uma nova ou entre em outra.");
   });
   draw();
 })();

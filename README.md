@@ -12,7 +12,7 @@ A música de fundo toca em loop. Os níveis de volume podem ser ajustados no in�
 - **Tiro triplo:** colete o bônus roxo para atirar para frente e nas diagonais por 10 segundos.
 - **Coração:** recupera uma vida perdida, até o máximo de três.
 - **Singleplayer:** pause pelo botão ou com `Esc`; no cooperativo, a partida não pausa.
-- **Turbo:** P1 e P2 seguram `Shift` para acelerar. A carga desce enquanto o turbo está ativo e recarrega devagar quando soltam a tecla; cada nave tem sua própria barra.
+- **Turbo:** P1 e P2 seguram `Shift` ou o botão direito do mouse para acelerar. A carga desce enquanto o turbo está ativo e recarrega devagar quando soltam; cada nave tem sua própria barra.
 - **Cooperativo:** os dois jogadores têm o mesmo turbo e podem acioná-lo mesmo com carga parcial.
 - **Ondas e chefes:** as ondas avançam com o tempo e um chefe aparece a cada terceira onda.
 - **Progresso:** o mapa em caminho serpenteado mostra as fases alcançadas e permite escolher qualquer uma delas; fases futuras ficam bloqueadas. Depois de uma derrota solo, você volta ao mapa.
